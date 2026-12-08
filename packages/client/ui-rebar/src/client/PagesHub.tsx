@@ -56,19 +56,15 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
         </div>
         <div className={css.stat}>
           <span className={css.statValue}>
-            {data === null ? TOOL_GROUPS.reduce((n, g) => n + g.tools.length, 0) : inUse}
+            {data === null
+              ? TOOL_GROUPS.reduce((n, g) => n + g.tools.length, 0)
+              : `${inUse} of ${Object.keys(data.tools).length}`}
           </span>
           <span className={css.statLabel}>tools in use</span>
         </div>
         <div className={css.stat}>
           <span className={css.statValue}>{data === null ? '-' : money(spend)}</span>
           <span className={css.statLabel}>tracked spend</span>
-        </div>
-        <div className={css.stat}>
-          <span className={css.statValue}>
-            {data === null ? '-' : Object.keys(data.tools).length}
-          </span>
-          <span className={css.statLabel}>tools known</span>
         </div>
       </div>
 

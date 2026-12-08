@@ -251,7 +251,7 @@
 
 .countLive {
   background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-state-success-primary);
+  color: var(--dsw-alias-label-primary);
 }
 
 .cardFields {
@@ -386,6 +386,8 @@
 .tdMain { font-weight: 550; }
 
 .num {
+  width: 1%;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }

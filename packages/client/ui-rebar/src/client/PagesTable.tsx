@@ -31,6 +31,18 @@ export function labelField(tool: ToolData): string {
 }
 
 /**
+ * True when a column holds figures, so its heading lines up with its values.
+ * @param tool - the tool whose rows are being drawn.
+ * @param field - the column.
+ * @returns whether the column is numeric.
+ */
+function numericColumn(tool: ToolData, field: string): boolean {
+  const kind = fieldKind(tool, field)
+  if (kind === 'money' || kind === 'number') return true
+  return tool.records.some((row) => typeof row[field] === 'number')
+}
+
+/**
  * The columns worth drawing: the name first, then whatever has been filled in.
  * @param tool - the tool whose rows are being drawn.
  * @returns field names, in table order.
@@ -128,7 +140,10 @@ export function RecordTable({ tool }: { tool: ToolData }) {
         <thead>
           <tr>
             {heads.map((field) => (
-              <th key={field} className={css.th}>
+              <th
+                key={field}
+                className={numericColumn(tool, field) ? `${css.th} ${css.num}` : css.th}
+              >
                 {field}
               </th>
             ))}
@@ -142,7 +157,7 @@ export function RecordTable({ tool }: { tool: ToolData }) {
                   key={field}
                   className={[
                     css.td,
-                    typeof row[field] === 'number' ? css.num : '',
+                    numericColumn(tool, field) ? css.num : '',
                     field === name ? css.tdMain : '',
                   ].filter(Boolean).join(' ')}
                 >
