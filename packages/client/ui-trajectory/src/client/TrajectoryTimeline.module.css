@@ -171,48 +171,26 @@
   opacity: 0.78;
 }
 
-.span[data-timeline-span='user'] {
-  background: var(--dsw-alias-state-business-primary);
-}
-
-.span[data-timeline-span='context'] {
-  background: color-mix(
-    in srgb,
-    var(--dsw-alias-state-success-primary) 68%,
-    var(--dsw-alias-label-secondary)
-  );
-}
-
+/* One accent, one neutral. The strip answers "where did the run spend its
+   time", so the model's own generation carries the accent and everything that
+   is not the model falls back to the neutral the base span already draws. A
+   failed span keeps the error colour, because that is a fact about the run
+   rather than a category of row. */
 .span[data-timeline-span='message'] {
-  --trajectory-assistant-decoding-color: color-mix(
-    in srgb,
-    var(--dsw-alias-brand-primary-new-colorprimary-new-color) 60%,
-    var(--dsw-alias-state-error-secondary)
-  );
-  --trajectory-assistant-ttft-color: color-mix(
-    in srgb,
-    var(--trajectory-assistant-decoding-color) 54%,
-    var(--dsw-alias-bg-layer-2)
-  );
-
-  background: var(--trajectory-assistant-decoding-color);
+  background: var(--dsw-alias-state-business-primary);
   opacity: 1;
 }
 
+/* Time to first token is a lighter step of the same accent: the wait before the
+   model started writing, then the writing itself. */
 .span[data-timeline-span='message'][data-assistant-timing='true'] {
   background: linear-gradient(
     to right,
-    var(--trajectory-assistant-ttft-color) 0,
-    var(--trajectory-assistant-ttft-color) var(--trajectory-assistant-ttft),
-    var(--trajectory-assistant-decoding-color) var(--trajectory-assistant-ttft),
-    var(--trajectory-assistant-decoding-color) 100%
+    var(--dsw-alias-state-business-tertiary) 0,
+    var(--dsw-alias-state-business-tertiary) var(--trajectory-assistant-ttft),
+    var(--dsw-alias-state-business-primary) var(--trajectory-assistant-ttft),
+    var(--dsw-alias-state-business-primary) 100%
   );
-}
-
-.span[data-timeline-span='tool'],
-.span[data-timeline-span='subtool'] {
-  background: var(--dsw-alias-state-warn-label);
-  opacity: 1;
 }
 
 .span[data-error='true'] {

@@ -177,7 +177,7 @@ describe('TrajectoryTable', () => {
       { kind: 'system', text: 'Initial System Prompt', systemPromptDetail: '# Known instructions' },
     ])
     render(<TrajectoryTable turns={turns} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /SYSTEM/ }))
+    fireEvent.click(screen.getByRole('row', { name: /System/ }))
     expect(screen.getByRole('heading', { name: 'Known instructions' })).toBeTruthy()
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['System Prompt'])
   })
@@ -224,7 +224,7 @@ describe('TrajectoryTable', () => {
     expect(turns.flatMap(turn => turn.groups.flatMap(group => group.cells)).find(cell => cell.kind === 'system'))
       .toMatchObject({ promptMessageDetail: message, previousPromptDetail: previous })
     const view = render(<TrajectoryTable turns={turns} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /SYSTEM/ }))
+    fireEvent.click(screen.getByRole('row', { name: /System/ }))
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Update', 'System Prompt', 'Tools'])
     const sources = () => [...view.container.querySelectorAll('[data-prompt-source]')].map(source => source.textContent)
     const groups = () => screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)
@@ -252,7 +252,7 @@ describe('TrajectoryTable', () => {
 
     // A rebuilt prompt presents only its tool changes, and none when the tools are unchanged.
     const rebuilt = render(<TrajectoryTable turns={layout({ previous, rebuilt: true, message })} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /SYSTEM/ }))
+    fireEvent.click(screen.getByRole('row', { name: /System/ }))
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Update', 'System Prompt', 'Tools'])
     expect(groups()).toEqual(['Added tools', 'Removed tools'])
     fireEvent.click(screen.getByRole('tab', { name: 'System Prompt' }))
@@ -262,20 +262,20 @@ describe('TrajectoryTable', () => {
       .toEqual(['harness:identityIdentity.', 'plan:statusPlan mode is off.'])
     cleanup()
     render(<TrajectoryTable turns={layout({ previous: { ...previous, tools: prompt.tools }, rebuilt: true })} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /SYSTEM/ }))
+    fireEvent.click(screen.getByRole('row', { name: /System/ }))
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['System Prompt', 'Tools'])
     cleanup()
 
     // A catalog that only changed order says so instead of leaving the Update tab blank.
     render(<TrajectoryTable turns={layout({ previous: { ...prompt, tools: [write, read] } })} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /SYSTEM/ }))
+    fireEvent.click(screen.getByRole('row', { name: /System/ }))
     expect(screen.getByText('Only the order of the tools changed.')).toBeTruthy()
     expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([])
     cleanup()
 
     // Per-source instructions decide emptiness: sources that are all blank leave no prompt.
     render(<TrajectoryTable turns={layout({ previous }, { ...prompt, sections: [{ name: 'memo', order: 3, text: '' }] })} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /SYSTEM/ }))
+    fireEvent.click(screen.getByRole('row', { name: /System/ }))
     fireEvent.click(screen.getByRole('tab', { name: 'System Prompt' }))
     expect(screen.getByText('No system prompt in this request')).toBeTruthy()
     cleanup()
@@ -285,7 +285,7 @@ describe('TrajectoryTable', () => {
     const { sections: _promptSections, ...legacyPrompt } = prompt
     const legacyTurns = layout({ previous: { ...legacyPrevious, tools: prompt.tools } }, legacyPrompt)
     const legacy = render(<TrajectoryTable turns={legacyTurns} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /SYSTEM/ }))
+    fireEvent.click(screen.getByRole('row', { name: /System/ }))
     expect(groups()).toEqual(['System message updates'])
     expect(legacy.container.textContent).toContain('+Plan mode is off.')
     fireEvent.click(screen.getByRole('tab', { name: 'System Prompt' }))
@@ -295,7 +295,7 @@ describe('TrajectoryTable', () => {
 
     // An empty prompt without section metadata keeps its placeholder.
     render(<TrajectoryTable turns={layout({ previous }, { ...legacyPrompt, system: '' })} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /SYSTEM/ }))
+    fireEvent.click(screen.getByRole('row', { name: /System/ }))
     fireEvent.click(screen.getByRole('tab', { name: 'System Prompt' }))
     expect(screen.getByText('No system prompt in this request')).toBeTruthy()
   })
@@ -310,7 +310,7 @@ describe('TrajectoryTable', () => {
       }],
     }, t)
     const view = render(<TrajectoryTable turns={turns} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /SYSTEM/ }))
+    fireEvent.click(screen.getByRole('row', { name: /System/ }))
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Update', 'System Prompt'])
     expect(screen.getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual(['System message updates'])
     fireEvent.click(screen.getByRole('tab', { name: 'System Prompt' }))
@@ -361,7 +361,7 @@ describe('TrajectoryTable', () => {
 
   it('shows assistant timing facts after keyboard selection', () => {
     render(<TrajectoryTable turns={TURNS} {...FOLD_PROPS} />)
-    fireEvent.keyDown(screen.getByRole('row', { name: /ASSISTANT/ }), { key: 'Enter' })
+    fireEvent.keyDown(screen.getByRole('row', { name: /Assistant/ }), { key: 'Enter' })
     fireEvent.click(screen.getByRole('button', { name: 'Request Timing' }))
 
     expect(screen.getByText('500 ms')).toBeTruthy()
@@ -385,14 +385,14 @@ describe('TrajectoryTable', () => {
     }]
 
     render(<TrajectoryTable turns={turns} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /TOOL/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Tool/ }))
 
     expect(screen.getByText('1,500 ms', { selector: 'dd' })).toBeTruthy()
   })
 
   it('breaks output tokens into labeled reasoning and content rows', () => {
     render(<TrajectoryTable turns={TURNS} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /ASSISTANT/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Assistant/ }))
 
     expect(screen.getByText('Tokens')).toBeTruthy()
     expect(screen.getByText('20 tok')).toBeTruthy()
@@ -404,7 +404,7 @@ describe('TrajectoryTable', () => {
 
   it('marks Summary scroll regions for interaction-only scrollbar thumbs', () => {
     render(<TrajectoryTable turns={TURNS} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /ASSISTANT/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Assistant/ }))
 
     const panel = screen.getByRole('tabpanel')
     expect(panel.querySelectorAll('[data-summary-scroll-region]').length).toBeGreaterThan(1)
@@ -439,7 +439,7 @@ describe('TrajectoryTable', () => {
     }]
     render(<TrajectoryTable turns={turns} {...FOLD_PROPS} />)
 
-    fireEvent.click(screen.getByRole('row', { name: /ASSISTANT/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Assistant/ }))
     fireEvent.click(screen.getByRole('tab', { name: 'Preview' }))
     const toggle = screen.getByRole('button', { name: 'Thinking' })
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
@@ -471,7 +471,7 @@ describe('TrajectoryTable', () => {
       }],
     }]
     render(<TrajectoryTable turns={turns} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /ASSISTANT/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Assistant/ }))
     fireEvent.click(screen.getByRole('tab', { name: 'Preview' }))
 
     expect(screen.getByRole('heading', { name: 'Thinking heading' })
@@ -497,10 +497,10 @@ describe('TrajectoryTable', () => {
       }],
     }]
     render(<TrajectoryTable turns={turns} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /ASSISTANT, Answer 1/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Assistant, Answer 1/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Thinking' }))
     expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(screen.getByRole('row', { name: /ASSISTANT, Answer 2/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Assistant, Answer 2/ }))
     expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByText('Reasoning 2')).toBeTruthy()
   })
@@ -542,7 +542,7 @@ describe('TrajectoryTable', () => {
         onClearSelection={onClearSelection}
       />,
     )
-    const row = screen.getByRole('row', { name: /ASSISTANT/ })
+    const row = screen.getByRole('row', { name: /Assistant/ })
     fireEvent.click(row)
 
     expect(row.getAttribute('aria-selected')).toBe('true')
@@ -756,7 +756,7 @@ describe('TrajectoryTable', () => {
     />)
 
     const request = screen.getByRole('button', { name: 'Request #1' })
-    expect(request.closest('tr')?.getAttribute('aria-label')).toContain('ASSISTANT')
+    expect(request.closest('tr')?.getAttribute('aria-label')).toContain('Assistant')
   })
 
   it('follows appended records only while the ledger is already at the bottom', () => {
@@ -879,7 +879,7 @@ describe('TrajectoryTable', () => {
     expect(loadRow?.getAttribute('aria-rowindex')).toBe('1')
     expect(screen.getByRole('status').textContent).toBe('')
     expect(table.getAttribute('aria-rowcount')).toBe('4')
-    expect((await screen.findByRole('row', { name: /ASSISTANT/ })).getAttribute('aria-rowindex'))
+    expect((await screen.findByRole('row', { name: /Assistant/ })).getAttribute('aria-rowindex'))
       .toBe('2')
 
     fireEvent.click(loadButton)
@@ -1087,9 +1087,9 @@ describe('TrajectoryTable', () => {
     expect(view.container.querySelector('tr[data-kind="tool"][data-running="true"]')).toBeTruthy()
     expect(view.container.querySelector('tr[data-kind="tool"][data-error="true"]')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('row', { name: /TOOL, bash \{"command":"pwd"\}/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Tool, bash \{"command":"pwd"\}/ }))
     expect(screen.getByText('Pending')).toBeTruthy()
-    fireEvent.click(screen.getByRole('row', { name: /TOOL, bash \{"command":"false"\}/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Tool, bash \{"command":"false"\}/ }))
     expect(screen.getByText('Failed')).toBeTruthy()
     expect(screen.getByText('Failed').className).toContain('error')
     fireEvent.click(screen.getByRole('tab', { name: 'Result' }))
@@ -1133,7 +1133,7 @@ describe('TrajectoryTable', () => {
     const rows = [...view.container.querySelectorAll('tr[data-kind]')]
     const requestRow = screen.getByRole('button', { name: 'Request #1' }).closest('tr')
     expect(rows.indexOf(requestRow!)).toBe(3)
-    expect(screen.getByRole('row', { name: 'SYSTEM, Tools Updated' }).contains(requestRow)).toBe(false)
+    expect(screen.getByRole('row', { name: 'System, Tools Updated' }).contains(requestRow)).toBe(false)
   })
 
   it('marks failed requests and lays coincident request markers left to right', () => {
@@ -1285,7 +1285,7 @@ describe('TrajectoryTable', () => {
     expect(screen.queryByRole('tooltip')).toBeNull()
     fireEvent.pointerEnter(toolIcon as HTMLElement)
     const tooltip = screen.getByRole('tooltip')
-    expect(tooltip.textContent).toBe('TOOL')
+    expect(tooltip.textContent).toBe('Tool')
     expect(tooltip.getAttribute('data-side')).toBe('right')
     fireEvent.pointerLeave(toolIcon as HTMLElement)
     expect(screen.queryByRole('tooltip')).toBeNull()
@@ -1437,7 +1437,7 @@ describe('TrajectoryTable', () => {
     }]
 
     render(<TrajectoryTable turns={turns} {...FOLD_PROPS} />)
-    fireEvent.click(screen.getByRole('row', { name: /TOOL/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Tool/ }))
     fireEvent.click(screen.getByRole('tab', { name: 'Result' }))
 
     expect(screen.getByRole('tree', { name: 'Result JSON' })).toBeTruthy()
@@ -1531,7 +1531,7 @@ describe('TrajectoryTable', () => {
     }]
 
     render(<TrajectoryTable turns={turns} {...FOLD_PROPS} renderSlot={renderSlot} />)
-    fireEvent.click(screen.getByRole('row', { name: /TOOL/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Tool/ }))
     fireEvent.click(screen.getByRole('tab', { name: 'Result' }))
 
     const gallery = screen.getAllByTestId('record-images').at(-1)
@@ -1569,7 +1569,7 @@ describe('TrajectoryTable', () => {
     }]
 
     render(<TrajectoryTable turns={turns} {...FOLD_PROPS} renderSlot={renderSlot} />)
-    fireEvent.click(screen.getByRole('row', { name: /TOOL/ }))
+    fireEvent.click(screen.getByRole('row', { name: /Tool/ }))
     fireEvent.click(screen.getByRole('tab', { name: 'Result' }))
 
     expect(screen.getByText('ToolError: RENDER_TRUNCATED')).toBeTruthy()
@@ -1586,7 +1586,7 @@ describe('TrajectoryTable', () => {
       />,
     )
     expect(screen.queryByRole('columnheader')).toBeNull()
-    expect(screen.getByRole('row', { name: /ASSISTANT/ })).toBeTruthy()
+    expect(screen.getByRole('row', { name: /Assistant/ })).toBeTruthy()
     expect(screen.getByRole('row', { name: /Collapsed turn summary/ })).toBeTruthy()
   })
 
@@ -1701,9 +1701,9 @@ describe('TrajectoryTable', () => {
     expect(summary.getAttribute('data-collapsed-summary')).toBe('tool')
     expect(summary.textContent).toBe('…2 tool calls · bash, read')
     expect(summary.tabIndex).toBe(0)
-    expect(screen.getByRole('row', { name: /TOOL.*run_code/ })).toBeTruthy()
-    expect(screen.getByRole('row', { name: /TOOL.*write/ })).toBeTruthy()
-    expect(screen.queryByRole('row', { name: /SUBTOOL/ })).toBeNull()
+    expect(screen.getByRole('row', { name: /Tool.*run_code/ })).toBeTruthy()
+    expect(screen.getByRole('row', { name: /Tool.*write/ })).toBeTruthy()
+    expect(screen.queryByRole('row', { name: /Sub-tool/ })).toBeNull()
   })
 
   it.each(['click', 'Enter', ' '])('expands a folded subcall summary with %j', (activation) => {
@@ -1713,7 +1713,7 @@ describe('TrajectoryTable', () => {
     if (activation === 'click') fireEvent.click(summary)
     else fireEvent.keyDown(summary, { key: activation })
 
-    expect(screen.getAllByRole('row', { name: /SUBTOOL/ })).toHaveLength(2)
+    expect(screen.getAllByRole('row', { name: /Sub-tool/ })).toHaveLength(2)
     expect(screen.queryByRole('row', { name: /Collapsed subcalls summary/ })).toBeNull()
   })
 
@@ -1738,11 +1738,11 @@ describe('TrajectoryTable', () => {
     fireEvent.click(screen.getByRole('row', { name: /Collapsed assistant summary/ }))
     expect(screen.getByRole('row', { name: /Collapsed subcalls summary, 2 tool calls/ }))
       .toBeTruthy()
-    expect(screen.getByRole('row', { name: /TOOL.*write/ })).toBeTruthy()
-    expect(screen.queryByRole('row', { name: /SUBTOOL/ })).toBeNull()
+    expect(screen.getByRole('row', { name: /Tool.*write/ })).toBeTruthy()
+    expect(screen.queryByRole('row', { name: /Sub-tool/ })).toBeNull()
 
     fireEvent.click(screen.getByRole('row', { name: /Collapsed subcalls summary/ }))
-    expect(screen.getAllByRole('row', { name: /SUBTOOL/ })).toHaveLength(2)
+    expect(screen.getAllByRole('row', { name: /Sub-tool/ })).toHaveLength(2)
     expect(screen.queryByRole('row', { name: /Collapsed/ })).toBeNull()
   })
 
@@ -1758,7 +1758,7 @@ describe('TrajectoryTable', () => {
     )
 
     expect(onInspectApplied).toHaveBeenCalledOnce()
-    expect(screen.getByRole('row', { name: /SUBTOOL.*read/ }).getAttribute('aria-selected'))
+    expect(screen.getByRole('row', { name: /Sub-tool.*read/ }).getAttribute('aria-selected'))
       .toBe('true')
     expect(screen.queryByRole('row', { name: /Collapsed/ })).toBeNull()
   })
@@ -1774,7 +1774,7 @@ describe('TrajectoryTable', () => {
       />,
     )
 
-    expect(screen.getByRole('row', { name: /TOOL/ }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('row', { name: /Tool/ }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('complementary', { name: 'Event details' })).toBeTruthy()
     expect(onInspectApplied).toHaveBeenCalledOnce()
   })
@@ -1790,7 +1790,7 @@ describe('TrajectoryTable', () => {
       />,
     )
 
-    expect(screen.getByRole('row', { name: /TOOL/ }).getAttribute('aria-selected')).toBe('false')
+    expect(screen.getByRole('row', { name: /Tool/ }).getAttribute('aria-selected')).toBe('false')
     expect(onInspectApplied).not.toHaveBeenCalled()
   })
 })

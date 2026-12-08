@@ -60,7 +60,7 @@ describe('PTC trajectory inspector', () => {
     const output = '{ "reason" : "missing", "steps": [1, 2] }\n'
     const view = render(<Harness cell={failedCell(name, [output], nested)} />)
     const ui = within(view.container)
-    fireEvent.click(ui.getByRole('row', { name: /TOOL/ }))
+    fireEvent.click(ui.getByRole('row', { name: /Tool|Sub-tool/ }))
     for (const tab of ['Summary', 'Result']) {
       fireEvent.click(ui.getByRole('tab', { name: tab }))
       const panel = ui.getByRole('tabpanel')
@@ -78,8 +78,8 @@ describe('PTC trajectory inspector', () => {
     expect(cell.outputDetail).toBe('ToolError: TOOL_FAILED')
     const view = render(<Harness cell={cell} />)
     const ui = within(view.container)
-    expect(ui.getByRole('row', { name: /TOOL/ }).textContent).toContain('TOOL_FAILED')
-    fireEvent.click(ui.getByRole('row', { name: /TOOL/ }))
+    expect(ui.getByRole('row', { name: /Tool|Sub-tool/ }).textContent).toContain('TOOL_FAILED')
+    fireEvent.click(ui.getByRole('row', { name: /Tool|Sub-tool/ }))
     for (const tab of ['Summary', 'Result']) {
       fireEvent.click(ui.getByRole('tab', { name: tab }))
       expect(ui.getByRole('tabpanel').textContent).toContain('ToolError: TOOL_FAILED')
@@ -100,7 +100,7 @@ describe('PTC trajectory inspector', () => {
     expect(cell.outputDetail).toBe(output)
     const view = render(<Harness cell={cell} />)
     const ui = within(view.container)
-    fireEvent.click(ui.getByRole('row', { name: /TOOL/ }))
+    fireEvent.click(ui.getByRole('row', { name: /Tool|Sub-tool/ }))
     for (const tab of ['Summary', 'Result']) {
       fireEvent.click(ui.getByRole('tab', { name: tab }))
       const panel = ui.getByRole('tabpanel')
@@ -128,8 +128,8 @@ describe('PTC trajectory inspector', () => {
     const cell = turns.flatMap(turn => turn.groups.flatMap(group => group.cells))[0]!
     const view = render(<Harness cell={cell} />)
     const ui = within(view.container)
-    expect(ui.getByRole('row', { name: /TOOL/ }).textContent).toContain(output.split('\n')[0])
-    fireEvent.click(ui.getByRole('row', { name: /TOOL/ }))
+    expect(ui.getByRole('row', { name: /Tool|Sub-tool/ }).textContent).toContain(output.split('\n')[0])
+    fireEvent.click(ui.getByRole('row', { name: /Tool|Sub-tool/ }))
     for (const tab of ['Summary', 'Result']) {
       fireEvent.click(ui.getByRole('tab', { name: tab }))
       const panel = ui.getByRole('tabpanel')

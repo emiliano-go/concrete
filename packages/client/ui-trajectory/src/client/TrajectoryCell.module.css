@@ -46,60 +46,23 @@
   white-space: nowrap;
 }
 
-.tagSystem {
-  color: var(--dsw-alias-label-secondary);
-  background: var(--dsw-alias-bg-module-platform);
-}
-
-.tagUser {
-  color: var(--dsw-alias-state-success-primary);
-  background: var(--dsw-alias-state-success-tertiary);
-}
-
-.tagContext {
-  color: color-mix(
-    in srgb,
-    var(--dsw-alias-state-success-primary) 68%,
-    var(--dsw-alias-label-secondary)
-  );
-  background: var(--dsw-alias-state-success-tertiary);
-}
-
-.tagMessage {
-  color: color-mix(
-    in srgb,
-    var(--dsw-alias-brand-primary-new-colorprimary-new-color) 60%,
-    var(--dsw-alias-state-error-secondary)
-  );
-  background: color-mix(
-    in srgb,
-    color-mix(
-      in srgb,
-      var(--dsw-alias-brand-primary-new-colorprimary-new-color) 55%,
-      var(--dsw-alias-state-error-secondary)
-    ) 15%,
-    var(--dsw-alias-bg-layer-1)
-  );
-}
-
-.tagTool {
-  color: var(--dsw-alias-state-warn-label);
-  background: var(--dsw-alias-state-warn-tertiary);
-}
-
-/* run_code sub-dispatch cells: the business tint plus an indent so the
-   nesting under the parent Tool cell reads at a glance. */
+/* One quiet tag for every kind, as in the table: the word names the role, so a
+   cell does not need a sixth hue to say it. */
+.tagSystem,
+.tagUser,
+.tagContext,
+.tagMessage,
+.tagTool,
 .tagSubtool {
-  color: color-mix(
-    in srgb,
-    var(--dsw-alias-state-warn-label) 62%,
-    var(--dsw-alias-label-tertiary)
-  );
-  background: color-mix(
-    in srgb,
-    var(--dsw-alias-state-warn-tertiary) 58%,
-    var(--dsw-alias-bg-layer-1)
-  );
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+/* run_code sub-dispatch cells indent under the parent Tool cell, and set one
+   tone quieter instead of taking the parent's hue. */
+.tagSubtool {
+  color: var(--dsw-alias-label-tertiary);
+  background: transparent;
 }
 
 .root[data-kind='subtool'] {

@@ -22,15 +22,15 @@
 /* The title names the class of thing that arrived and the source beside it
    names who sent it, so the two read as label and value instead of two
    identical grey runs. Two classes deep because the primitive's own title
-   rule is single class and bundle order decides a tie. */
+   rule is single class and bundle order decides a tie. Sentence case at the
+   secondary tier: four of these arrive at once, and four tracked capitals read
+   as four headings. */
 .root .title {
   flex: none;
   color: var(--dsw-alias-label-secondary);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  font-weight: 500;
   line-height: calc(24px + var(--dsh-content-font-delta, 0px));
-  text-transform: uppercase;
 }
 
 /* Separator and producer name beside the role title: ToolRow's summary geometry,
