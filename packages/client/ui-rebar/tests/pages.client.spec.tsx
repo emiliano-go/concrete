@@ -71,10 +71,16 @@ describe('pagesRoute', () => {
 describe('PagesHub', () => {
   it('offers every shipped tool, including the ones with nothing stored', () => {
     render(<PagesHub archive={loaded(ARCHIVE)} />)
-    const cards = screen.getAllByRole('button')
+    const links = screen.getAllByRole('link')
     const shipped = TOOL_GROUPS.reduce((sum, group) => sum + group.tools.length, 0)
-    // One card per shipped tool, plus no extra rows from the archive.
-    expect(cards.length).toBeGreaterThanOrEqual(shipped)
+    // One door per shipped tool, and every door is that tool's own route.
+    expect(links.length).toBeGreaterThanOrEqual(shipped)
+    const hrefs = links.map((link) => link.getAttribute('href'))
+    for (const group of TOOL_GROUPS) {
+      for (const tool of group.tools) {
+        expect(hrefs).toContain(`#/rebar/tools/${tool.name}`)
+      }
+    }
     expect(screen.getByText('expenses')).toBeTruthy()
     expect(screen.getByText('meetings')).toBeTruthy()
     expect(screen.getByText('Everything the model keeps')).toBeTruthy()

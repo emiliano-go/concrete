@@ -224,6 +224,7 @@
   background: var(--dsw-alias-bg-layer-1);
   color: inherit;
   font-family: inherit;
+  text-decoration: none;
   text-align: left;
   cursor: pointer;
   transition: border-color 130ms ease, background 130ms ease;
@@ -283,6 +284,30 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-primary);
+}
+
+/* A card is a door, and the last line says so. The chevron is drawn from two
+   borders rather than typed, so it never depends on a glyph the font may lack,
+   and `margin-top: auto` keeps that line level across a row of cards. */
+.cardGo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-link);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.cardGo::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(-45deg);
 }
 
 /* ---------- the phrase you would say ---------- */
@@ -509,6 +534,8 @@
     border-color: var(--dsw-alias-border-l3);
     background: var(--dsw-alias-bg-layer-2);
   }
+
+  .card:hover .cardGo { text-decoration: underline dotted; text-underline-offset: 3px; }
 
   .action:hover { background: var(--dsw-alias-bg-layer-2); }
 

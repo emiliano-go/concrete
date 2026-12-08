@@ -5,7 +5,7 @@
  * so the pages stay reachable while the model is restarting and a tool with
  * nothing stored yet is still visible instead of silently missing.
  */
-import { openPage } from './pagesRoute.ts'
+import { routeHash } from './pagesRoute.ts'
 import {
   money,
   sampleFor,
@@ -86,11 +86,11 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
               const count = tool?.count ?? 0
               const total = tool === undefined ? 0 : toolTotal(tool)
               return (
-                <button
+                <a
                   key={entry.name}
-                  type="button"
                   className={css.card}
-                  onClick={() => { openPage({ kind: 'tool', name: entry.name }) }}
+                  href={routeHash({ kind: 'tool', name: entry.name })}
+                  aria-label={`Open the ${entry.name} page`}
                 >
                   <span className={css.cardTop}>
                     <span className={css.cardName}>{entry.name}</span>
@@ -105,7 +105,8 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
                   {total > 0 ? (
                     <span className={css.cardMoney}>{money(total)} tracked</span>
                   ) : null}
-                </button>
+                  <span className={css.cardGo}>Open page</span>
+                </a>
               )
             })}
           </div>
@@ -116,11 +117,11 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
         <h2 className={css.h2}>{MATH_GROUP_TITLE}</h2>
         <div className={css.grid}>
           {MATH_TOOLS.map((entry) => (
-            <button
+            <a
               key={entry.name}
-              type="button"
               className={css.card}
-              onClick={() => { openPage({ kind: 'tool', name: entry.name }) }}
+              href={routeHash({ kind: 'tool', name: entry.name })}
+              aria-label={`Open the ${entry.name} page`}
             >
               <span className={css.cardTop}>
                 <span className={css.cardName}>{entry.name}</span>
@@ -133,7 +134,8 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
                 ))}
               </span>
               <span className={css.cardSample}>{entry.role}</span>
-            </button>
+              <span className={css.cardGo}>Open page</span>
+            </a>
           ))}
         </div>
         <p className={css.hint}>
@@ -149,11 +151,11 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
             {extra.map((name) => {
               const tool = data?.tools[name]
               return (
-                <button
+                <a
                   key={name}
-                  type="button"
                   className={css.card}
-                  onClick={() => { openPage({ kind: 'tool', name }) }}
+                  href={routeHash({ kind: 'tool', name })}
+                  aria-label={`Open the ${name} page`}
                 >
                   <span className={css.cardTop}>
                     <span className={css.cardName}>{name}</span>
@@ -162,7 +164,8 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
                   <span className={css.cardSample}>
                     {sampleFor(name) === '' ? 'kept by the model' : sampleFor(name)}
                   </span>
-                </button>
+                  <span className={css.cardGo}>Open page</span>
+                </a>
               )
             })}
           </div>
