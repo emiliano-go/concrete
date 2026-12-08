@@ -143,6 +143,10 @@ describe('tool-call-model', () => {
     // flows: static "Tool call" title, the name rides the mutable summary).
     expect(toolRowModel('x', running({ argsRaw: '{"n":1}' })).summary).toBe('x · {"n":1}')
     expect(toolRowModel('x', running({ argsRaw: 'not json' })).summary).toBe('x · not json')
+    // A list-shaped argument (a batch of urls, paths or patterns) stands in as
+    // its first entry, because the braces and keys say nothing about the call.
+    expect(toolRowModel('x', running({ argsRaw: '{"urls":["https://a.example/1","https://a.example/2"]}' })).summary)
+      .toBe('x · https://a.example/1')
     expect(toolRowModel('x', running({ argsRaw: '' })).summary).toBe('x · c1')
     expect(toolRowModel('', running({ argsRaw: '' })).summary).toBe('c1')
   })

@@ -289,6 +289,15 @@ function deriveSummary(variant: ToolRowVariant, argsRaw: string): string {
   for (const v of Object.values(args)) {
     if (typeof v === 'string' && v !== '') return firstLine(v)
   }
+  // A tool with no dedicated view may take its whole argument as a list (a
+  // batch of urls, paths or patterns). Printing the JSON braces and keys in
+  // place of that list tells the reader nothing, so the first entry stands in
+  // for the batch.
+  for (const v of Object.values(args)) {
+    if (!Array.isArray(v)) continue
+    const first = v.find((item: unknown): item is string => typeof item === 'string' && item !== '')
+    if (first !== undefined) return firstLine(first)
+  }
   return firstLine(argsRaw)
 }
 

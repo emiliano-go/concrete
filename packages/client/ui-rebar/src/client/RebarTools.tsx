@@ -15,6 +15,8 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: pulls the ui-conversation SlotMap merge for the input.left seat
 // and the `inputActions` it shares.
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+// The panel is a menu, so it wears the shared material every other menu wears.
+import { MenuSurface } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { TOOL_COUNT, TOOL_GROUPS } from './tools.ts'
 import css from './RebarTools.module.css'
 
@@ -83,11 +85,12 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
       </button>
       {open && spot !== null
         ? (
-          <div
+          <MenuSurface
             className={css.panel}
             role="menu"
             aria-label="Rebar tools"
             style={{ left: spot.left, bottom: spot.bottom }}
+            compact
           >
             <p className={css.hint}>Pick a request, edit it, then send.</p>
             {TOOL_GROUPS.map((group) => (
@@ -108,7 +111,7 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
                 ))}
               </div>
             ))}
-          </div>
+          </MenuSurface>
         )
         : null}
     </div>
