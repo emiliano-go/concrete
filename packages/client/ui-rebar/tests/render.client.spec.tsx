@@ -89,6 +89,37 @@ describe('RebarTraceBody', () => {
     expect(container.textContent).toContain('Just a thought')
     expect(container.querySelector('.katex')).not.toBeNull()
   })
+
+  it('renders the payload the organ actually sends', () => {
+    // Copied from a live /v1/chat/completions reply, so this case fails if the
+    // parser ever drifts from what rebar emits: a "you" step that carries text
+    // instead of a verdict, and a doorman step that names both a tool and a
+    // reason. Invented fixtures cannot catch that drift.
+    const live = [
+      'How I decided your last message:',
+      '',
+      '1. you said: "how much did i spend on lunch"',
+      '2. doorman: plan_repair - tool plan - reason condition_unknown - 2ms',
+      '',
+      FENCE + 'rebar-trace',
+      JSON.stringify({
+        events: [
+          { step: 'you', text: 'how much did i spend on lunch', ms: 0 },
+          { step: 'doorman', verdict: 'plan_repair', tool: 'plan', reason: 'condition_unknown', ms: 2 },
+        ],
+        ui: [],
+      }),
+      FENCE,
+    ].join('\n')
+    const container = body(live, live)
+    const thinking = container.querySelector('[data-rebar-thinking]')
+    expect(thinking?.textContent).toContain('you said')
+    expect(thinking?.textContent).not.toContain('"events"')
+    expect(container.querySelector('[data-rebar-trace]')).not.toBeNull()
+    expect(container.textContent).toContain('doorman')
+    expect(container.textContent).toContain('plan_repair')
+    expect(container.textContent).toContain('condition_unknown')
+  })
 })
 
 describe('MathToolView', () => {
