@@ -25,7 +25,7 @@ export function PagesMath({ tool }: { tool: MathTool }) {
           className={css.crumbLink}
           onClick={() => { openPage({ kind: 'hub' }) }}
         >
-          Overview
+          Today
         </button>
         <span aria-hidden="true">/</span>
         <span>{MATH_GROUP_TITLE}</span>

@@ -248,7 +248,7 @@
 .zoomButton {
   width: 22px;
   height: 20px;
-  border-radius: 6px;
+  border-radius: var(--dsw-radius-xs);
   border: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
@@ -270,6 +270,10 @@
   border: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-base);
+  /* A picture that scrolls inside the trace rebinds the raised thumb pair, so
+     its scrollbar does not claim the chat surface behind it. */
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
 .diagram {

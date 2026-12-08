@@ -136,12 +136,12 @@ describe('pending for today', () => {
     render(<PagesHub />)
     const meeting = await screen.findByText(/meeting with Ana/)
     const reminder = screen.getByText(/send the form/)
-    expect(screen.getByText('2 pending')).toBeTruthy()
+    expect(screen.getByText('2 items')).toBeTruthy()
     // The meeting is at 14:00 and the reminder at 18:00, so the meeting is first.
     expect(meeting.compareDocumentPosition(reminder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('leaves out what has settled and what belongs to another day', async () => {
+  it('leaves out what has settled and shows a later day below', async () => {
     setSource('schedule', async () => [
       { id: 'b', title: 'posted the form', kind: 'at', status: 'completed', scheduledAt: `${day}T09:00:00` },
       { id: 'c', title: 'renew the passport', kind: 'at', status: 'active', scheduledAt: '2030-01-01T09:00:00' },
@@ -151,9 +151,14 @@ describe('pending for today', () => {
     ])
     render(<PagesHub />)
     expect(await screen.findByText('Nothing is pending today.')).toBeTruthy()
-    expect(screen.getByText('clear')).toBeTruthy()
+    expect(screen.getByText('nothing scheduled')).toBeTruthy()
+    expect(screen.getByText('Ask for a reminder')).toBeTruthy()
+    // Settled work is gone from both lists.
     expect(screen.queryByText(/posted the form/)).toBeNull()
-    expect(screen.queryByText(/renew the passport/)).toBeNull()
+    // A later day is not pending, but it is what comes after today.
+    expect(screen.getByText('After today')).toBeTruthy()
+    expect(screen.getByText('renew the passport')).toBeTruthy()
+    expect(screen.getByText('meeting with Ana')).toBeTruthy()
   })
 
   it('shows the same meeting once when the organ stored it twice', async () => {
@@ -164,7 +169,7 @@ describe('pending for today', () => {
     ])
     render(<PagesHub />)
     expect(await screen.findAllByText(/meeting with Ana/)).toHaveLength(1)
-    expect(screen.getByText('1 pending')).toBeTruthy()
+    expect(screen.getByText('1 item')).toBeTruthy()
   })
 })
 

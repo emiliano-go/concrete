@@ -120,7 +120,7 @@ function Layer({ route }: { route: RebarRoute }) {
             className={tabClass(route.kind === 'hub')}
             onClick={() => { openPage({ kind: 'hub' }) }}
           >
-            Overview
+            Today
           </button>
           <button
             type="button"
