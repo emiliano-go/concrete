@@ -8,7 +8,7 @@
 import { MATH_GROUP_TITLE, type MathTool } from './mathTools.ts'
 import { words } from './labels.ts'
 import { openPage } from './pagesRoute.ts'
-import { SayIt } from './PagesTool.tsx'
+import { SayIt } from './SayIt.tsx'
 import css from './Pages.module.css'
 
 /**

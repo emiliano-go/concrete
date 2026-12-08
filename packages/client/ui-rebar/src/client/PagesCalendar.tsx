@@ -1,212 +1,37 @@
-import { useMemo, useState } from 'react'
-
-import { title } from './labels.ts'
-import { monthGrid, monthTitle, pad, shiftMonth, WEEKDAYS } from './month.ts'
-import { useSchedule, type ScheduleState } from './scheduleSource.ts'
-import { dayText, dayWord, todayIso } from './shape.ts'
-import css from './Pages.module.css'
-
-/** One scheduled thing, reduced to what a square and a row need. */
-interface Task {
-  readonly id: string
-  readonly label: string
-  readonly kind: string
-  readonly status: string
-  /** The day it next runs, `yyyy-mm-dd` in the reader's own zone. */
-  readonly day: string
-  /** The time it next runs, `hh:mm`. */
-  readonly clock: string
-}
-
 /**
  * The Host's calendar.
  *
- * Every task and reminder the harness holds, on the day it next runs. This page
- * reads the Host's schedule catalogue, so nothing here came out of a
- * conversation and nothing is inferred: an entry without a readable instant is
- * left out rather than guessed at.
+ * Every square comes from the schedule catalogue the harness itself keeps: the
+ * tasks and reminders the Host will run, on the day they next run. Nothing here
+ * comes from a conversation, and a record whose instant will not parse is left
+ * out rather than placed on a guess.
  */
-export function PagesCalendar() {
-  const today = todayIso()
-  const state = useSchedule()
-  const tasks = state.entries.map(toTask).filter((task) => task.day !== '')
-  return (
-    <div className={css.sheet}>
-      <p className={css.kicker}>The harness, scheduled</p>
-      <h1 className={css.h1}>Calendar</h1>
-      <p className={css.lede}>
-        Every task and reminder the Host holds, on the day it next runs. None of
-        this comes from a conversation: it is the schedule the harness keeps.
-      </p>
-      {state.status === 'ready'
-        ? <Month tasks={tasks} today={today} />
-        : <p className={css.empty}>{notice(state)}</p>}
-    </div>
-  )
+import { useMemo, useState } from 'react'
+import { title, words } from './labels.ts'
+import { WEEKDAYS, monthGrid, monthTitle, shiftMonth } from './month.ts'
+import { dayText, dayWord, todayIso } from './shape.ts'
+import { useSource } from './sources.ts'
+import css from './Pages.module.css'
+
+/** What a schedule record must offer to be drawn. */
+interface ScheduleRow {
+  readonly id?: unknown
+  readonly title?: unknown
+  readonly kind?: unknown
+  readonly status?: unknown
+  readonly scheduledAt?: unknown
 }
 
-/**
- * A month of the Host calendar, with the chosen day below it.
- * @param props - the tasks and today.
- */
-function Month({ tasks, today }: { tasks: readonly Task[]; today: string }) {
-  const [month, setMonth] = useState(() => today.slice(0, 7))
-  const [chosen, setChosen] = useState(today)
-  const byDay = useMemo(() => {
-    const map = new Map<string, Task[]>()
-    for (const task of tasks) {
-      const bucket = map.get(task.day)
-      if (bucket === undefined) map.set(task.day, [task])
-      else bucket.push(task)
-    }
-    return map
-  }, [tasks])
-  const weeks = monthGrid(month)
-  return (
-    <>
-      <div className={css.calBar}>
-        <h2 className={css.calMonth}>{monthTitle(month)}</h2>
-        <div className={css.calNav}>
-          <button
-            type="button"
-            className={css.calStep}
-            onClick={() => { setMonth(shiftMonth(month, -1)) }}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            className={css.calStep}
-            onClick={() => { setMonth(today.slice(0, 7)); setChosen(today) }}
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            className={css.calStep}
-            onClick={() => { setMonth(shiftMonth(month, 1)) }}
-          >
-            Next
-          </button>
-        </div>
-      </div>
-      <div className={css.calGrid}>
-        {WEEKDAYS.map((name) => <span key={name} className={css.calHead}>{name}</span>)}
-        {weeks.map((week) => week.map((day) => (
-          <DayCell
-            key={day}
-            day={day}
-            month={month}
-            today={today}
-            chosen={chosen}
-            tasks={byDay.get(day) ?? []}
-            onPick={setChosen}
-          />
-        )))}
-      </div>
-      <DayTasks day={chosen} today={today} tasks={byDay.get(chosen) ?? []} />
-    </>
-  )
-}
-
-/**
- * One square of the month.
- * @param props - the day, its month, and what runs on it.
- */
-function DayCell({ day, month, today, chosen, tasks, onPick }: {
-  day: string
-  month: string
-  today: string
-  chosen: string
-  tasks: readonly Task[]
-  onPick: (day: string) => void
-}) {
-  const outside = day.startsWith(month) ? '' : css.calOut
-  const isToday = day === today ? css.calToday : ''
-  const isChosen = day === chosen ? css.calChosen : ''
-  const more = tasks.length > 2 ? `+${tasks.length - 2}` : ''
-  return (
-    <button
-      type="button"
-      className={`${css.calCell} ${outside} ${isToday} ${isChosen}`}
-      onClick={() => { onPick(day) }}
-      aria-label={dayWords(day, tasks.length)}
-    >
-      <span className={css.calDay}>{Number(day.slice(8, 10))}</span>
-      {tasks.slice(0, 2).map((task) => (
-        <span key={task.id} className={css.calEvent}>{chipOf(task)}</span>
-      ))}
-      <span className={css.calMore}>{more}</span>
-    </button>
-  )
-}
-
-/**
- * The chosen day, as a list of what runs.
- * @param props - the day, today, and its tasks.
- */
-function DayTasks({ day, today, tasks }: {
-  day: string
-  today: string
-  tasks: readonly Task[]
-}) {
-  if (tasks.length === 0) {
-    return (
-      <section className={css.day}>
-        <header className={css.dayRow}>
-          <h2 className={css.dayHead}>{dayWord(day, today)}</h2>
-        </header>
-        <p className={css.empty}>Nothing is scheduled for this day.</p>
-      </section>
-    )
-  }
-  return (
-    <section className={css.day}>
-      <header className={css.dayRow}>
-        <h2 className={css.dayHead}>{dayWord(day, today)}</h2>
-        <span className={css.dayCount}>{entriesText(tasks.length)}</span>
-      </header>
-      <ul className={css.events}>
-        {tasks.map((task) => (
-          <li key={task.id} className={css.event}>
-            <span className={css.eventWhen}>{task.clock}</span>
-            <span className={css.eventMain}>
-              {task.label}
-              <span className={css.eventTool}>{task.kind}</span>
-            </span>
-            <span className={css.eventAmount}>{task.status}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-/**
- * One schedule entry as a task.
- * @param entry - the catalogue entry.
- * @returns the task, with '' day and clock when its instant will not parse.
- */
-function toTask(entry: {
-  readonly id: string
+/** One entry, placed on the calendar. */
+interface Task {
+  readonly key: string
   readonly title: string
   readonly kind: string
-  readonly scheduledAt: string
   readonly status: string
-}): Task {
-  const at = new Date(entry.scheduledAt)
-  const readable = !Number.isNaN(at.getTime())
-  return {
-    id: entry.id,
-    label: title(entry.title),
-    kind: kindWord(entry.kind),
-    status: statusWord(entry.status),
-    day: readable ? `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}` : '',
-    clock: readable ? `${pad(at.getHours())}:${pad(at.getMinutes())}` : '',
-  }
+  readonly day: string
+  readonly clock: string
 }
 
-/** The words a rule goes by. */
 const KINDS: Record<string, string> = {
   after: 'Once',
   at: 'Once',
@@ -217,64 +42,204 @@ const KINDS: Record<string, string> = {
   rrule: 'Repeating',
 }
 
-/**
- * A rule as a word.
- * @param kind - the stored discriminator.
- * @returns the word to draw.
- */
-function kindWord(kind: string): string {
-  return KINDS[kind] ?? title(kind)
+function pad(value: number): string {
+  return value < 10 ? `0${value}` : String(value)
+}
+
+function label(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value !== '' ? value : fallback
 }
 
 /**
- * A task's status as a word.
- * @param status - the stored status.
- * @returns the word to draw.
+ * Place one schedule record, in the reader's own time zone.
+ * @param row - the record as the Host sent it.
+ * @param index - where it sits, for records with no id.
+ * @returns the task, or null when it carries no usable instant.
  */
-function statusWord(status: string): string {
-  return title(status)
+function toTask(row: unknown, index: number): Task | null {
+  if (typeof row !== 'object' || row === null) return null
+  const record = row as ScheduleRow
+  if (typeof record.scheduledAt !== 'string') return null
+  const when = new Date(record.scheduledAt)
+  if (Number.isNaN(when.getTime())) return null
+  const day = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`
+  return {
+    key: label(record.id, `row ${index + 1}`),
+    title: title(label(record.title, 'Untitled task')),
+    kind: KINDS[label(record.kind, '')] ?? title(label(record.kind, 'Task')),
+    status: title(label(record.status, 'Unknown')),
+    day,
+    clock: `${pad(when.getHours())}:${pad(when.getMinutes())}`,
+  }
 }
 
 /**
- * What the page says before it can draw a month.
- * @param state - the read state.
+ * One square's chips.
+ * @param tasks - everything on that day, already ordered.
+ * @returns up to two objects and a count of the rest.
+ */
+function chipsOf(tasks: readonly Task[]): { shown: readonly Task[]; rest: number } {
+  return { shown: tasks.slice(0, 2), rest: Math.max(0, tasks.length - 2) }
+}
+
+/**
+ * What a square says when it holds more than it can show.
+ * @param rest - how many are hidden.
+ * @returns the label, or an empty string.
+ */
+function moreText(rest: number): string {
+  if (rest === 0) return ''
+  return `+${rest} more`
+}
+
+/**
+ * How many entries a day holds.
+ * @param count - the number.
  * @returns the sentence.
- */
-function notice(state: ScheduleState): string {
-  if (state.status === 'error') return `The Host would not read its calendar (${state.reason}).`
-  if (state.status === 'ready') return 'The Host has nothing scheduled.'
-  if (state.status === 'loading') return 'Reading the Host calendar.'
-  return 'The Host has not offered its calendar to this page yet.'
-}
-
-/**
- * A task as a chip: the time first, then what it is.
- * @param task - the task.
- * @returns the chip text.
- */
-function chipOf(task: Task): string {
-  return `${task.clock} ${task.label}`
-}
-
-/**
- * What a square says to a screen reader.
- * @param day - the day.
- * @param count - how many tasks it holds.
- * @returns the sentence.
- */
-function dayWords(day: string, count: number): string {
-  const base = dayText(day)
-  if (count === 0) return base
-  if (count === 1) return `${base}, 1 entry`
-  return `${base}, ${count} entries`
-}
-
-/**
- * How many tasks a day holds, in words.
- * @param count - the count.
- * @returns the phrase.
  */
 function entriesText(count: number): string {
-  if (count === 1) return '1 entry'
-  return `${count} entries`
+  return count === 1 ? '1 entry' : `${count} entries`
+}
+
+function DayCell({
+  day,
+  month,
+  tasks,
+  chosen,
+  today,
+  onPick,
+}: {
+  readonly day: string
+  readonly month: string
+  readonly tasks: readonly Task[]
+  readonly chosen: string
+  readonly today: string
+  readonly onPick: (day: string) => void
+}) {
+  const outside = day.startsWith(month) ? '' : css.calOut
+  const isToday = day === today ? css.calToday : ''
+  const isChosen = day === chosen ? css.calChosen : ''
+  const chips = chipsOf(tasks)
+  return (
+    <button
+      type="button"
+      className={`${css.calCell} ${outside} ${isToday} ${isChosen}`}
+      aria-label={`${dayText(day)}${tasks.length === 0 ? '' : `, ${entriesText(tasks.length)}`}`}
+      onClick={() => { onPick(day) }}
+    >
+      <span className={css.calDay}>{Number(day.slice(8))}</span>
+      {chips.shown.map((task) => (
+        <span key={task.key} className={css.calEvent}>
+          {task.clock} {task.title}
+        </span>
+      ))}
+      {chips.rest === 0 ? null : <span className={css.calMore}>{moreText(chips.rest)}</span>}
+    </button>
+  )
+}
+
+function DayList({ tasks }: { readonly tasks: readonly Task[] }) {
+  if (tasks.length === 0) {
+    return <p className={css.empty}>Nothing is scheduled for this day.</p>
+  }
+  return (
+    <ul className={css.events}>
+      {tasks.map((task) => (
+        <li key={task.key} className={css.event}>
+          <span className={css.eventWhen}>{task.clock}</span>
+          <span className={css.eventMain}>
+            {task.title}
+            <span className={css.eventTool}>{task.kind}</span>
+          </span>
+          <span className={css.eventAmount}>{task.status}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Month({ tasks, today }: { readonly tasks: readonly Task[]; readonly today: string }) {
+  const [month, setMonth] = useState(today.slice(0, 7))
+  const [chosen, setChosen] = useState(today)
+  const byDay = useMemo(() => {
+    const map = new Map<string, Task[]>()
+    for (const task of tasks) {
+      const list = map.get(task.day)
+      if (list === undefined) map.set(task.day, [task])
+      else list.push(task)
+    }
+    for (const list of map.values()) list.sort((left, right) => left.clock.localeCompare(right.clock))
+    return map
+  }, [tasks])
+  const weeks = monthGrid(month)
+  const chosenTasks = byDay.get(chosen) ?? []
+  return (
+    <>
+      <div className={css.calBar}>
+        <button type="button" className={css.calStep} onClick={() => { setMonth(shiftMonth(month, -1)) }} aria-label="Previous month">Previous</button>
+        <span className={css.calTitle}>{monthTitle(month)}</span>
+        <button type="button" className={css.calStep} onClick={() => { setMonth(today.slice(0, 7)); setChosen(today) }}>Today</button>
+        <button type="button" className={css.calStep} onClick={() => { setMonth(shiftMonth(month, 1)) }} aria-label="Next month">Next</button>
+      </div>
+      <div className={css.calHead}>
+        {WEEKDAYS.map((name) => (
+          <span key={name} className={css.calHeadCell}>{name}</span>
+        ))}
+      </div>
+      <div className={css.calGrid}>
+        {weeks.map((week) => (
+          week.map((day) => (
+            <DayCell
+              key={day}
+              day={day}
+              month={month}
+              tasks={byDay.get(day) ?? []}
+              chosen={chosen}
+              today={today}
+              onPick={setChosen}
+            />
+          ))
+        ))}
+      </div>
+      <section className={css.day}>
+        <header className={css.dayRow}>
+          <h2 className={css.dayHead}>{dayWord(chosen, today)}</h2>
+          <span className={css.dayCount}>{entriesText(chosenTasks.length)}</span>
+        </header>
+        <DayList tasks={chosenTasks} />
+      </section>
+    </>
+  )
+}
+
+function notice(status: string, reason: string): string {
+  if (status === 'waiting') return 'The Host has not offered its calendar to this page yet.'
+  if (status === 'loading') return 'Reading the Host calendar.'
+  if (status === 'error') return `The Host would not read its calendar (${reason}).`
+  return 'The Host has nothing scheduled.'
+}
+
+/** The calendar page. */
+export function PagesCalendar() {
+  const today = todayIso()
+  const { rows, status, reason } = useSource('schedule')
+  const tasks: Task[] = []
+  rows.forEach((row, index) => {
+    const task = toTask(row, index)
+    if (task !== null) tasks.push(task)
+  })
+  return (
+    <div className={css.sheet}>
+      <p className={css.kicker}>The harness, scheduled</p>
+      <h1 className={css.h1}>Calendar</h1>
+      <p className={css.lede}>
+        Every task and reminder the Host will run, on the day it next runs. None
+        of this comes from a conversation: it is the schedule the harness keeps.
+      </p>
+      {status === 'ready' ? <Month tasks={tasks} today={today} /> : <p className={css.empty}>{notice(status, reason)}</p>}
+      <p className={css.hint}>
+        {entriesText(tasks.length)} read from the Host just now. Times are shown in {words('this browser')} time zone.
+      </p>
+    </div>
+  )
 }

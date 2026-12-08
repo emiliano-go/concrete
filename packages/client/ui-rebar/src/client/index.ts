@@ -4,8 +4,8 @@
  * Two jobs. In the transcript, REBAR traces render as a decision flowchart with
  * gate buttons and cited sources, and the math tools typeset their results. Out
  * of the transcript, rebar gets a page layer of its own: one addressable page
- * per tool, plus the archive and the model's health, reachable by hash so a link
- * can be shared and the back button works.
+ * per Host surface, reachable by hash so a link can be shared and the back
+ * button works. Those pages read the Host directly, never a model.
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // Type-only Context merges for the services and slots this plugin uses.
@@ -22,11 +22,11 @@ import { RebarTools } from './RebarTools.tsx'
 import { RebarPages } from './RebarPages.tsx'
 import { RebarPagesChip } from './RebarPagesChip.tsx'
 import { RebarTraceBody } from './RebarTraceBody.tsx'
-import { setScheduleReader } from './scheduleSource.ts'
+import { setSource, asRows, modelRows, pluginRows, unwrap } from './sources.ts'
 import { MermaidFence } from './MermaidFence.tsx'
 
-/** Required browser services: the slot registry, and the Host's schedule remote. */
-export const inject = ['slots', 'remote', 'remoteAccess', 'remote.schedule']
+/** Required browser services: the slot registry, and the Host remotes it reads. */
+export const inject = ['slots', 'remote', 'remoteAccess', 'remote.schedule', 'remote.models', 'remote.pluginManager']
 
 /** The slot surface, as this plugin uses it. */
 interface SlotRegistry {
@@ -77,17 +77,21 @@ export function apply(ctx: ClientContext): void {
     id: '@deepseek-ai/dsh-client-ui-rebar/pages',
     order: 40,
   } as never, RebarPages as never)), 'ui-rebar: page layer')
-  // The Host's own calendar, which the calendar page reads. The remote is only
-  // reachable inside this access scope, so the reader is published while it is
-  // open and withdrawn when it closes.
+  // The Host's own surfaces, which the pages read. A page never asks a model
+  // anything: where a surface needs an access scope, the reader is published
+  // while that scope is open and withdrawn when it closes.
   ctx.effect(() => ctx.remoteAccess.whenAccess('schedule/catalog', function* () {
-    setScheduleReader(async () => {
-      const result = await ctx.remote.schedule.catalog()
-      if (!result.ok) throw new Error('the Host would not read its schedule')
-      return result.value
-    })
-    yield () => { setScheduleReader(undefined) }
+    setSource('schedule', async () => asRows(unwrap(await ctx.remote.schedule.catalog())))
+    yield () => { setSource('schedule', undefined) }
   }), 'ui-rebar: the Host calendar')
+  ctx.effect(() => ctx.remoteAccess.whenAccess('pluginManager/listBundles', function* () {
+    setSource('plugins', async () => pluginRows(unwrap(await ctx.remote.pluginManager.listPlugins())))
+    yield () => { setSource('plugins', undefined) }
+  }), 'ui-rebar: the Host plugins')
+  ctx.effect(() => {
+    setSource('models', async () => modelRows(unwrap(await ctx.remote.models.catalog())))
+    return () => { setSource('models', undefined) }
+  }, 'ui-rebar: the Host models')
   ctx.effect(() => slots.inject('conversation.input.left', () => ctx.slots.register({
     name: 'conversation.input.left',
     id: '@deepseek-ai/dsh-client-ui-rebar/pages-chip',

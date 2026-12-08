@@ -11,13 +11,18 @@
  */
 import { useEffect, useState } from 'react'
 
+/** The Host surfaces that have a page of their own. */
+export const NATIVE_PAGES = ['models', 'plugins'] as const
+
+/** One of those surfaces. */
+export type NativePage = (typeof NATIVE_PAGES)[number]
+
 /** One addressable page. */
 export type RebarRoute =
   | { readonly kind: 'hub' }
-  | { readonly kind: 'tool'; readonly name: string }
   | { readonly kind: 'calendar' }
-  | { readonly kind: 'records' }
-  | { readonly kind: 'health' }
+  | { readonly kind: 'native'; readonly page: NativePage }
+  | { readonly kind: 'math'; readonly name: string }
   | { readonly kind: 'missing'; readonly path: string }
 
 /** Prefix every rebar page shares. */
@@ -25,6 +30,15 @@ export const REBAR_PREFIX = '/rebar'
 
 /** Fired when a page closes without a navigation, so listeners re-read. */
 const ROUTE_EVENT = 'rebar:route'
+
+/**
+ * Whether a string names a native page.
+ * @param value - the path segment.
+ * @returns true when it is one of the surfaces with a page.
+ */
+function isNativePage(value: string): value is NativePage {
+  return (NATIVE_PAGES as readonly string[]).includes(value)
+}
 
 /**
  * The page the hash names.
@@ -37,12 +51,13 @@ export function parseRoute(hash: string): RebarRoute | null {
   const rest = path.slice(REBAR_PREFIX.length)
   if (rest === '' || rest === '/') return { kind: 'hub' }
   const parts = rest.split('/').filter((part) => part !== '')
-  if (parts.length === 1 && parts[0] === 'calendar') return { kind: 'calendar' }
-  if (parts.length === 1 && parts[0] === 'records') return { kind: 'records' }
-  if (parts.length === 1 && parts[0] === 'health') return { kind: 'health' }
-  if (parts.length === 2 && parts[0] === 'tools') {
-    return { kind: 'tool', name: decodeURIComponent(parts[1] ?? '') }
+  if (parts.length === 2 && parts[0] === 'math') {
+    return { kind: 'math', name: decodeURIComponent(parts[1] ?? '') }
   }
+  if (parts.length !== 1) return { kind: 'missing', path }
+  const only = parts[0] ?? ''
+  if (only === 'calendar') return { kind: 'calendar' }
+  if (isNativePage(only)) return { kind: 'native', page: only }
   return { kind: 'missing', path }
 }
 
@@ -55,18 +70,17 @@ export function routeHash(route: RebarRoute): string {
   switch (route.kind) {
     case 'hub': return `#${REBAR_PREFIX}`
     case 'calendar': return `#${REBAR_PREFIX}/calendar`
-    case 'records': return `#${REBAR_PREFIX}/records`
-    case 'health': return `#${REBAR_PREFIX}/health`
-    case 'tool': return `#${REBAR_PREFIX}/tools/${encodeURIComponent(route.name)}`
+    case 'native': return `#${REBAR_PREFIX}/${route.page}`
+    case 'math': return `#${REBAR_PREFIX}/math/${encodeURIComponent(route.name)}`
     case 'missing': return `#${route.path}`
   }
 }
 
-/** Hashes for the pages that are not a single tool. */
+/** The overview. */
 export const HUB_HASH = routeHash({ kind: 'hub' })
+
+/** The Host calendar. */
 export const CALENDAR_HASH = routeHash({ kind: 'calendar' })
-export const RECORDS_HASH = routeHash({ kind: 'records' })
-export const HEALTH_HASH = routeHash({ kind: 'health' })
 
 /**
  * Go to a page, leaving the previous one in history so back returns to it.
@@ -94,7 +108,9 @@ export function closePage(): void {
 export function useRebarRoute(): RebarRoute | null {
   const [route, setRoute] = useState<RebarRoute | null>(() => parseRoute(window.location.hash))
   useEffect(() => {
-    const sync = (): void => { setRoute(parseRoute(window.location.hash)) }
+    const sync = (): void => {
+      setRoute(parseRoute(window.location.hash))
+    }
     window.addEventListener('hashchange', sync)
     window.addEventListener(ROUTE_EVENT, sync)
     return () => {

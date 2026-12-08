@@ -1,5 +1,5 @@
 /**
- * The page layer: rebar's surfaces, each at its own address.
+ * The page layer: the Host's surfaces, each at its own address.
  *
  * The layer sits above the frame because that is what makes a page a page: the
  * transcript is not narrowed to a column beside it, and closing returns to the
@@ -8,19 +8,36 @@
  */
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { closePage, openPage, useRebarRoute, type RebarRoute } from './pagesRoute.ts'
-import { useArchive, type Archive, type Loaded } from './pagesData.ts'
+import { closePage, openPage, useRebarRoute, type NativePage, type RebarRoute } from './pagesRoute.ts'
 import { PagesHub } from './PagesHub.tsx'
 import { PagesCalendar } from './PagesCalendar.tsx'
-import { PagesTool } from './PagesTool.tsx'
-import { PagesRecords } from './PagesRecords.tsx'
-import { PagesHealth } from './PagesHealth.tsx'
+import { PagesNative } from './PagesNative.tsx'
 import { PagesMath } from './PagesMath.tsx'
 import { mathTool } from './mathTools.ts'
 import css from './Pages.module.css'
 
 /** A tab's classes, with the active one marked. */
 const tabClass = (on: boolean) => (on ? `${css.tab} ${css.tabOn}` : css.tab)
+
+/** How each native surface introduces itself. */
+interface NativeCopy {
+  readonly kicker: string
+  readonly heading: string
+  readonly lede: string
+}
+
+const NATIVE_COPY: Record<NativePage, NativeCopy> = {
+  models: {
+    kicker: 'What the Host can think with',
+    heading: 'Models',
+    lede: 'The providers and models this app can reach, exactly as the Host lists them.',
+  },
+  plugins: {
+    kicker: 'What this app is made of',
+    heading: 'Plugins',
+    lede: 'The bundles loaded into this app, each with the state the Host reports for it.',
+  },
+}
 
 /**
  * The page layer, rendered only while an address names one of its pages.
@@ -37,16 +54,30 @@ export function RebarPages() {
 }
 
 /**
- * The layer itself, with the archive fetched once for every page under it.
+ * A math tool's page, or the truth when the address names one that is not shipped.
+ * @param props - the tool name the address carries.
+ * @returns the tool page or a short refusal.
+ */
+function MathPage({ name }: { readonly name: string }) {
+  const tool = mathTool(name)
+  if (tool !== null) return <PagesMath tool={tool} />
+  return (
+    <div className={css.sheet}>
+      <p className={css.kicker}>Not a page</p>
+      <h1 className={css.h1}>No tool called {name}</h1>
+      <p className={css.lede}>The overview lists the tools this build ships.</p>
+    </div>
+  )
+}
+
+/**
+ * The layer itself.
  * @param props - the page the address names.
  * @returns the frame, its bar and the page inside it.
  */
 function Layer({ route }: { route: RebarRoute }) {
-  const archive = useArchive()
   const body = useRef<HTMLDivElement | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
-  const name = route.kind === 'tool' ? route.name : ''
-  const math = route.kind === 'tool' ? mathTool(route.name) : null
 
   // A page opens focused, so Tab moves through the page and not the transcript
   // it is covering.
@@ -66,9 +97,7 @@ function Layer({ route }: { route: RebarRoute }) {
   // A new page starts at its own top, not wherever the last one was scrolled.
   useEffect(() => {
     body.current?.scrollTo({ top: 0 })
-  }, [route.kind, name])
-
-  const archived: Loaded<Archive> = archive
+  }, [route])
 
   return (
     <div className={css.page} role="region" aria-label="rebar" ref={root} tabIndex={-1}>
@@ -94,32 +123,20 @@ function Layer({ route }: { route: RebarRoute }) {
           </button>
           <button
             type="button"
-            className={tabClass(route.kind === 'records')}
-            onClick={() => { openPage({ kind: 'records' }) }}
+            className={tabClass(route.kind === 'native' && route.page === 'models')}
+            onClick={() => { openPage({ kind: 'native', page: 'models' }) }}
           >
-            Records
+            Models
           </button>
           <button
             type="button"
-            className={tabClass(route.kind === 'health')}
-            onClick={() => { openPage({ kind: 'health' }) }}
+            className={tabClass(route.kind === 'native' && route.page === 'plugins')}
+            onClick={() => { openPage({ kind: 'native', page: 'plugins' }) }}
           >
-            Health
+            Plugins
           </button>
         </nav>
         <span className={css.spacer} />
-        {archive.data !== null && (
-          <span className={css.pill}>
-            <span className={css.dot} aria-hidden="true" />
-            {archive.data.total} saved
-          </span>
-        )}
-        {archive.data === null && archive.error !== '' && (
-          <span className={css.pill}>
-            <span className={`${css.dot} ${css.dotBad}`} aria-hidden="true" />
-            no answer
-          </span>
-        )}
         <button
           type="button"
           className={css.close}
@@ -131,14 +148,17 @@ function Layer({ route }: { route: RebarRoute }) {
       </header>
 
       <div className={css.body} ref={body}>
-        {route.kind === 'hub' ? <PagesHub archive={archived} /> : null}
+        {route.kind === 'hub' ? <PagesHub /> : null}
         {route.kind === 'calendar' ? <PagesCalendar /> : null}
-        {route.kind === 'tool' && math === null
-          ? <PagesTool archive={archived} name={route.name} />
-          : null}
-        {math === null ? null : <PagesMath tool={math} />}
-        {route.kind === 'records' ? <PagesRecords archive={archived} /> : null}
-        {route.kind === 'health' ? <PagesHealth /> : null}
+        {route.kind === 'native' ? (
+          <PagesNative
+            name={route.page}
+            kicker={NATIVE_COPY[route.page].kicker}
+            heading={NATIVE_COPY[route.page].heading}
+            lede={NATIVE_COPY[route.page].lede}
+          />
+        ) : null}
+        {route.kind === 'math' ? <MathPage name={route.name} /> : null}
         {route.kind === 'missing' ? (
           <div className={css.sheet}>
             <p className={css.kicker}>Not a page</p>
