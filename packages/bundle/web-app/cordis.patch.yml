@@ -36,11 +36,25 @@
         baseURL: http://127.0.0.1:8791/v1
         apiKeyEnv: REBAR_API_KEY
         displayName: REBAR
+        # A turn on this route asks for thinking by default: the thinking is
+        # the pipeline's own trace, so a session that starts at Off shows the
+        # answer and throws away the only account of how it was reached.
+        reasoning: low
         models:
           - id: rebar
             displayName: REBAR
             contextWindow: 8192
             maxTokens: 4096
+            # REBAR streams its whole decision pipeline on reasoning_content,
+            # so the route has to declare that it reasons. Without a declared
+            # effort map the harness reads the model as non-reasoning, offers
+            # no thinking level, and the trace never reaches a view. The organ
+            # accepts the effort field and ignores it: the pipeline is fixed.
+            reasoningEfforts:
+              off:
+              low: low
+              medium: medium
+              high: high
 
 # Full-text session search is opt-in (the base row's `openAt: never`). This
 # restatement keeps the Web values on one ephemeral in-memory index; a

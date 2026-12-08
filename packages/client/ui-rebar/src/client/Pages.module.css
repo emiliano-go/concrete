@@ -15,6 +15,10 @@
   flex-direction: column;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
+  /* The face the rest of the client draws in. A portal target does not inherit
+     the shell's root, so the layer has to name it; without this line the pages
+     fall back to the browser default and read like a different product. */
+  font-family: var(--dsw-font-family);
   font-size: 14px;
   animation: pageIn 150ms ease-out;
 }
@@ -265,7 +269,7 @@
   border-radius: var(--dsw-radius-xs);
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-secondary);
-  font-family: var(--dsw-font-family-mono, ui-monospace, monospace);
+  font-family: var(--ds-font-family-code);
   font-size: 10px;
 }
 
@@ -470,7 +474,7 @@
 .kvKey { color: var(--dsw-alias-label-secondary); }
 
 .kvValue {
-  font-family: var(--dsw-font-family-mono, ui-monospace, monospace);
+  font-family: var(--ds-font-family-code);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
