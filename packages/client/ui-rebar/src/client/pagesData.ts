@@ -36,9 +36,14 @@ export interface Health {
   readonly ok: boolean
   readonly model: string
   readonly user: string
-  readonly uptime: number
-  readonly rss: number
-  readonly inflight: number
+  /**
+   * The server's own names, and optional on purpose: `/healthz` reports these
+   * three when it can, and a page that assumed them would print a made-up zero
+   * for a figure the server never sent.
+   */
+  readonly uptime_s?: number
+  readonly rss_mb?: number
+  readonly inflight?: number
 }
 
 /** How a fetch ended: data, failure or neither yet. */

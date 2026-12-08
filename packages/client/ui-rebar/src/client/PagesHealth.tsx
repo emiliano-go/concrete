@@ -5,7 +5,7 @@
  * the model to describe its own plumbing, which costs a model call and a
  * paragraph. Here it is one request to the health endpoint, drawn as it is.
  */
-import { bytes, duration, useHealth } from './pagesData.ts'
+import { duration, useHealth } from './pagesData.ts'
 import css from './Pages.module.css'
 
 /** The read endpoints the pages use, said plainly. */
@@ -22,6 +22,23 @@ function statusWord(body: { ok?: boolean } | null): string {
   if (body === null) return '-'
   if (body.ok === false) return 'down'
   return 'up'
+}
+
+/**
+ * A figure the endpoint reported, or the plain truth that it did not.
+ *
+ * `/healthz` may leave these out, and a page that formatted `undefined` would
+ * report a machine that had just started with no memory at all, which is a
+ * guess dressed as a measurement.
+ */
+function figure(value: number | undefined, show: (value: number) => string): string {
+  if (value === undefined || !Number.isFinite(value)) return 'not reported'
+  return show(value)
+}
+
+/** Megabytes, in the unit the endpoint already reports. */
+function megabytes(value: number): string {
+  return `${Math.round(value)} MB`
 }
 
 /**
@@ -50,15 +67,21 @@ export function PagesHealth() {
           <span className={css.statLabel}>status</span>
         </div>
         <div className={css.stat}>
-          <span className={css.statValue}>{body === null ? '-' : duration(body.uptime)}</span>
+          <span className={css.statValue}>
+            {body === null ? '-' : figure(body.uptime_s, duration)}
+          </span>
           <span className={css.statLabel}>uptime</span>
         </div>
         <div className={css.stat}>
-          <span className={css.statValue}>{body === null ? '-' : bytes(body.rss)}</span>
+          <span className={css.statValue}>
+            {body === null ? '-' : figure(body.rss_mb, megabytes)}
+          </span>
           <span className={css.statLabel}>resident</span>
         </div>
         <div className={css.stat}>
-          <span className={css.statValue}>{body === null ? '-' : body.inflight}</span>
+          <span className={css.statValue}>
+            {body === null ? '-' : figure(body.inflight, String)}
+          </span>
           <span className={css.statLabel}>in flight</span>
         </div>
       </div>
@@ -78,11 +101,11 @@ export function PagesHealth() {
           <div className={css.kvKey}>workspace</div>
           <div className={css.kvValue}>{body.user}</div>
           <div className={css.kvKey}>uptime, seconds</div>
-          <div className={css.kvValue}>{String(body.uptime)}</div>
-          <div className={css.kvKey}>resident, bytes</div>
-          <div className={css.kvValue}>{String(body.rss)}</div>
+          <div className={css.kvValue}>{figure(body.uptime_s, (value) => value.toFixed(1))}</div>
+          <div className={css.kvKey}>resident, MB</div>
+          <div className={css.kvValue}>{figure(body.rss_mb, megabytes)}</div>
           <div className={css.kvKey}>requests in flight</div>
-          <div className={css.kvValue}>{String(body.inflight)}</div>
+          <div className={css.kvValue}>{figure(body.inflight, String)}</div>
         </div>
       ) : null}
 
