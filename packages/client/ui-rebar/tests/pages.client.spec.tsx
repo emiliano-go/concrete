@@ -149,4 +149,42 @@ describe('math pages', () => {
       expect(screen.getByText(tool.name)).toBeTruthy()
     }
   })
+
+  it('gives every tool the catalogues know a route of its own', () => {
+    const names = [
+      ...TOOL_GROUPS.flatMap((group) => group.tools.map((tool) => tool.name)),
+      ...MATH_TOOLS.map((tool) => tool.name),
+    ]
+    const hashes = new Set<string>()
+    for (const name of names) {
+      const hash = routeHash({ kind: 'tool', name })
+      expect(parseRoute(hash)).toEqual({ kind: 'tool', name })
+      hashes.add(hash)
+    }
+    expect(hashes.size).toBe(names.length)
+    expect(names.length).toBeGreaterThanOrEqual(20)
+  })
+})
+
+describe('an archive that outruns the catalogue', () => {
+  it('still shows a tool the server serves under its own heading', () => {
+    const extra: Archive = {
+      ...ARCHIVE,
+      tools: {
+        ...ARCHIVE.tools,
+        triangle_probe: {
+          fields: ['a', 'b', 'angle'],
+          actions: ['query'],
+          count: 1,
+          money: {},
+          records: [{ id: 't1', a: 3, b: 4, angle: 90 }],
+        },
+      },
+    }
+    render(<PagesHub archive={loaded(extra)} />)
+    expect(screen.getByText('Other')).toBeTruthy()
+    expect(screen.getByText('triangle_probe')).toBeTruthy()
+    expect(parseRoute(routeHash({ kind: 'tool', name: 'triangle_probe' })))
+      .toEqual({ kind: 'tool', name: 'triangle_probe' })
+  })
 })
