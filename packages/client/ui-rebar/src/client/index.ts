@@ -9,6 +9,8 @@
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // Type-only Context merges for the services and slots this plugin uses.
+import type {} from '@deepseek-ai/dsh-api-remote-access/client'
+import type {} from '@deepseek-ai/dsh-schedule/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
@@ -20,10 +22,11 @@ import { RebarTools } from './RebarTools.tsx'
 import { RebarPages } from './RebarPages.tsx'
 import { RebarPagesChip } from './RebarPagesChip.tsx'
 import { RebarTraceBody } from './RebarTraceBody.tsx'
+import { setScheduleReader } from './scheduleSource.ts'
 import { MermaidFence } from './MermaidFence.tsx'
 
-/** Required browser services: the slot registry. */
-export const inject = ['slots']
+/** Required browser services: the slot registry, and the Host's schedule remote. */
+export const inject = ['slots', 'remote', 'remoteAccess', 'remote.schedule']
 
 /** The slot surface, as this plugin uses it. */
 interface SlotRegistry {
@@ -74,6 +77,17 @@ export function apply(ctx: ClientContext): void {
     id: '@deepseek-ai/dsh-client-ui-rebar/pages',
     order: 40,
   } as never, RebarPages as never)), 'ui-rebar: page layer')
+  // The Host's own calendar, which the calendar page reads. The remote is only
+  // reachable inside this access scope, so the reader is published while it is
+  // open and withdrawn when it closes.
+  ctx.effect(() => ctx.remoteAccess.whenAccess('schedule/catalog', function* () {
+    setScheduleReader(async () => {
+      const result = await ctx.remote.schedule.catalog()
+      if (!result.ok) throw new Error('the Host would not read its schedule')
+      return result.value
+    })
+    yield () => { setScheduleReader(undefined) }
+  }), 'ui-rebar: the Host calendar')
   ctx.effect(() => slots.inject('conversation.input.left', () => ctx.slots.register({
     name: 'conversation.input.left',
     id: '@deepseek-ai/dsh-client-ui-rebar/pages-chip',

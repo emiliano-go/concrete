@@ -10,6 +10,8 @@ import { TOOL_GROUPS } from '../src/client/tools.ts'
 import { MATH_GROUP_TITLE, MATH_TOOLS, mathTool } from '../src/client/mathTools.ts'
 import { PagesMath } from '../src/client/PagesMath.tsx'
 import { PagesCalendar } from '../src/client/PagesCalendar.tsx'
+import { setScheduleReader } from '../src/client/scheduleSource.ts'
+import type { ScheduleCatalogEntry } from '@deepseek-ai/dsh-schedule/client'
 import { agenda, dayOf } from '../src/client/shape.ts'
 import { words } from '../src/client/labels.ts'
 import { monthGrid, monthTitle, shiftMonth } from '../src/client/month.ts'
@@ -125,12 +127,33 @@ describe('PagesTool', () => {
   })
 })
 
+/** One Host task, the way the schedule catalogue returns it. */
+const TASK = {
+  id: 'schedule-1',
+  kind: 'daily',
+  title: 'Nightly digest',
+  prompt: 'Summarise the day',
+  time: '09:00:00.000',
+  timeZone: 'America/Montevideo',
+  scheduledAt: '2026-12-08T12:00:00.000Z',
+  status: 'active',
+  target: { kind: 'session', sessionId: 'session-1' },
+  involvedSessionIds: [],
+} as unknown as ScheduleCatalogEntry
+
 describe('PagesCalendar', () => {
-  it('draws every dated record on one agenda', () => {
-    render(<PagesCalendar archive={loaded(ARCHIVE)} />)
-    expect(screen.getByText('Calendar')).toBeTruthy()
-    // The grid draws the record as a chip with its clock, so match the word.
-    expect(screen.getAllByText(/Lunch/).length).toBeGreaterThan(0)
+  afterEach(() => { setScheduleReader(undefined) })
+
+  it('draws the Host schedule rather than the model archive', async () => {
+    setScheduleReader(async () => [TASK])
+    render(<PagesCalendar />)
+    expect(await screen.findByText('Calendar')).toBeTruthy()
+    expect((await screen.findAllByText(/Nightly digest/)).length).toBeGreaterThan(0)
+  })
+
+  it('says plainly that the Host has offered nothing yet', async () => {
+    render(<PagesCalendar />)
+    expect(await screen.findByText(/has not offered its calendar/)).toBeTruthy()
   })
 
   it('reads a day only from something that is a day', () => {
@@ -167,14 +190,16 @@ describe('the month grid', () => {
     expect(monthTitle('2026-12')).toBe('December 2026')
   })
 
-  it('labels its columns and reads a day when one is picked', () => {
-    render(<PagesCalendar archive={loaded(ARCHIVE)} />)
-    expect(screen.getByText('Mon')).toBeTruthy()
+  it('labels its columns and reads a day when one is picked', async () => {
+    setScheduleReader(async () => [TASK])
+    render(<PagesCalendar />)
+    expect(await screen.findByText('Mon')).toBeTruthy()
     expect(screen.getByText('Sun')).toBeTruthy()
-    const cell = screen.getByRole('button', { name: 'Tue 8 Dec, 1 entry' })
+    const cell = await screen.findByRole('button', { name: 'Tue 8 Dec, 1 entry' })
     fireEvent.click(cell)
     expect(screen.getAllByText(/8 Dec|Today/).length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Lunch/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Nightly digest/).length).toBeGreaterThan(0)
+    setScheduleReader(undefined)
   })
 })
 

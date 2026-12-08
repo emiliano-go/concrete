@@ -1,54 +1,67 @@
 import { useMemo, useState } from 'react'
 
-import { title, words } from './labels.ts'
-import { monthGrid, monthTitle, shiftMonth, WEEKDAYS } from './month.ts'
-import { money, type Archive, type Loaded } from './pagesData.ts'
-import { agenda, dayText, dayWord, todayIso, type Daily, type Event, type Line } from './shape.ts'
+import { title } from './labels.ts'
+import { monthGrid, monthTitle, pad, shiftMonth, WEEKDAYS } from './month.ts'
+import { useSchedule, type ScheduleState } from './scheduleSource.ts'
+import { dayText, dayWord, todayIso } from './shape.ts'
 import css from './Pages.module.css'
 
+/** One scheduled thing, reduced to what a square and a row need. */
+interface Task {
+  readonly id: string
+  readonly label: string
+  readonly kind: string
+  readonly status: string
+  /** The day it next runs, `yyyy-mm-dd` in the reader's own zone. */
+  readonly day: string
+  /** The time it next runs, `hh:mm`. */
+  readonly clock: string
+}
+
 /**
- * The calendar.
+ * The Host's calendar.
  *
- * One month laid out as a grid, with the chosen day underneath it. Only dated
- * records have a square to sit on. A tool whose rows repeat at a time of day,
- * which is how meds are stored, has no day of its own, so it is listed once
- * below the grid rather than drawn on thirty-one squares.
+ * Every task and reminder the harness holds, on the day it next runs. This page
+ * reads the Host's schedule catalogue, so nothing here came out of a
+ * conversation and nothing is inferred: an entry without a readable instant is
+ * left out rather than guessed at.
  */
-export function PagesCalendar({ archive }: { archive: Loaded<Archive> }) {
+export function PagesCalendar() {
   const today = todayIso()
-  const plan = archive.data === null ? null : agenda(archive.data, today)
-  let why = 'Nothing dated has been stored yet.'
-  if (archive.busy) why = 'Reading the archive.'
-  if (archive.error !== '') why = `The model is not answering (${archive.error}).`
+  const state = useSchedule()
+  const tasks = state.entries.map(toTask).filter((task) => task.day !== '')
   return (
     <div className={css.sheet}>
-      <p className={css.kicker}>What is scheduled</p>
+      <p className={css.kicker}>The harness, scheduled</p>
       <h1 className={css.h1}>Calendar</h1>
       <p className={css.lede}>
-        Every dated record the model kept, on the month it falls in. Pick a day
-        to read it.
+        Every task and reminder the Host holds, on the day it next runs. None of
+        this comes from a conversation: it is the schedule the harness keeps.
       </p>
-      {plan === null ? <p className={css.empty}>{why}</p> : null}
-      {plan === null ? null : <Month plan={plan} today={today} />}
+      {state.status === 'ready'
+        ? <Month tasks={tasks} today={today} />
+        : <p className={css.empty}>{notice(state)}</p>}
     </div>
   )
 }
 
 /**
- * A month of the archive: the grid, the chosen day, and the tools that only
- * repeat.
- * @param props - the plan and today.
+ * A month of the Host calendar, with the chosen day below it.
+ * @param props - the tasks and today.
  */
-function Month({ plan, today }: { plan: ReturnType<typeof agenda>; today: string }) {
+function Month({ tasks, today }: { tasks: readonly Task[]; today: string }) {
   const [month, setMonth] = useState(() => today.slice(0, 7))
   const [chosen, setChosen] = useState(today)
   const byDay = useMemo(() => {
-    const map = new Map<string, Event[]>()
-    for (const day of plan.days) map.set(day.day, [...day.events])
+    const map = new Map<string, Task[]>()
+    for (const task of tasks) {
+      const bucket = map.get(task.day)
+      if (bucket === undefined) map.set(task.day, [task])
+      else bucket.push(task)
+    }
     return map
-  }, [plan])
+  }, [tasks])
   const weeks = monthGrid(month)
-  const chosenEvents = byDay.get(chosen) ?? []
   return (
     <>
       <div className={css.calBar}>
@@ -86,44 +99,42 @@ function Month({ plan, today }: { plan: ReturnType<typeof agenda>; today: string
             month={month}
             today={today}
             chosen={chosen}
-            events={byDay.get(day) ?? []}
+            tasks={byDay.get(day) ?? []}
             onPick={setChosen}
           />
         )))}
       </div>
-      <DayEvents day={chosen} today={today} events={chosenEvents} />
-      {plan.daily.length === 0 ? null : <DailyList groups={plan.daily} />}
+      <DayTasks day={chosen} today={today} tasks={byDay.get(chosen) ?? []} />
     </>
   )
 }
 
 /**
  * One square of the month.
- * @param props - the day, the month it belongs to, and what is on it.
+ * @param props - the day, its month, and what runs on it.
  */
-function DayCell({ day, month, today, chosen, events, onPick }: {
+function DayCell({ day, month, today, chosen, tasks, onPick }: {
   day: string
   month: string
   today: string
   chosen: string
-  events: readonly Event[]
+  tasks: readonly Task[]
   onPick: (day: string) => void
 }) {
   const outside = day.startsWith(month) ? '' : css.calOut
   const isToday = day === today ? css.calToday : ''
   const isChosen = day === chosen ? css.calChosen : ''
-  const shown = events.slice(0, 2)
-  const more = events.length > 2 ? `+${events.length - 2}` : ''
+  const more = tasks.length > 2 ? `+${tasks.length - 2}` : ''
   return (
     <button
       type="button"
       className={`${css.calCell} ${outside} ${isToday} ${isChosen}`}
       onClick={() => { onPick(day) }}
-      aria-label={dayWords(day, events.length)}
+      aria-label={dayWords(day, tasks.length)}
     >
       <span className={css.calDay}>{Number(day.slice(8, 10))}</span>
-      {shown.map((event) => (
-        <span key={`${event.tool}-${event.line.key}`} className={css.calEvent}>{chipOf(event)}</span>
+      {tasks.slice(0, 2).map((task) => (
+        <span key={task.id} className={css.calEvent}>{chipOf(task)}</span>
       ))}
       <span className={css.calMore}>{more}</span>
     </button>
@@ -131,21 +142,21 @@ function DayCell({ day, month, today, chosen, events, onPick }: {
 }
 
 /**
- * The chosen day, as a list.
- * @param props - the day, today, and its events.
+ * The chosen day, as a list of what runs.
+ * @param props - the day, today, and its tasks.
  */
-function DayEvents({ day, today, events }: {
+function DayTasks({ day, today, tasks }: {
   day: string
   today: string
-  events: readonly Event[]
+  tasks: readonly Task[]
 }) {
-  if (events.length === 0) {
+  if (tasks.length === 0) {
     return (
       <section className={css.day}>
         <header className={css.dayRow}>
           <h2 className={css.dayHead}>{dayWord(day, today)}</h2>
         </header>
-        <p className={css.empty}>Nothing stored for this day.</p>
+        <p className={css.empty}>Nothing is scheduled for this day.</p>
       </section>
     )
   }
@@ -153,17 +164,17 @@ function DayEvents({ day, today, events }: {
     <section className={css.day}>
       <header className={css.dayRow}>
         <h2 className={css.dayHead}>{dayWord(day, today)}</h2>
-        <span className={css.dayCount}>{entriesText(events.length)}</span>
+        <span className={css.dayCount}>{entriesText(tasks.length)}</span>
       </header>
       <ul className={css.events}>
-        {groupEvents(events).map((group) => (
-          <li key={group.key} className={css.event}>
-            <span className={css.eventWhen}>{group.clock}</span>
+        {tasks.map((task) => (
+          <li key={task.id} className={css.event}>
+            <span className={css.eventWhen}>{task.clock}</span>
             <span className={css.eventMain}>
-              {group.label}
-              <span className={css.eventTool}>{group.tool}</span>
+              {task.label}
+              <span className={css.eventTool}>{task.kind}</span>
             </span>
-            <span className={css.eventAmount}>{trailOf(group)}</span>
+            <span className={css.eventAmount}>{task.status}</span>
           </li>
         ))}
       </ul>
@@ -172,104 +183,83 @@ function DayEvents({ day, today, events }: {
 }
 
 /**
- * The tools that repeat at a time of day rather than on a date.
- * @param props - the groups.
+ * One schedule entry as a task.
+ * @param entry - the catalogue entry.
+ * @returns the task, with '' day and clock when its instant will not parse.
  */
-function DailyList({ groups }: { groups: readonly Daily[] }) {
-  return (
-    <section className={css.dailyBlock}>
-      <header className={css.dayRow}>
-        <h2 className={css.dayHead}>Every Day</h2>
-        <span className={css.dayCount}>Not dated, only timed</span>
-      </header>
-      {groups.map((group) => <DailyRow key={group.tool} group={group} />)}
-    </section>
-  )
-}
-
-/**
- * One repeating tool.
- * @param props - the group.
- */
-function DailyRow({ group }: { group: Daily }) {
-  return (
-    <div className={css.dailyRow}>
-      <span className={css.dailyTool}>{words(group.tool)}</span>
-      <span className={css.dailyTimes}>{distinctTimes(group.lines).join(' · ')}</span>
-    </div>
-  )
-}
-
-/**
- * Records that say the same thing, counted once.
- *
- * The archive holds twenty identical meetings on one day. Drawing twenty
- * identical lines says nothing a count does not say better, and the count is
- * the honest reading: this is what was stored, however many times.
- */
-interface EventGroup {
-  readonly key: string
-  readonly label: string
-  readonly tool: string
-  readonly clock: string
-  readonly count: number
-  readonly amount: number | null
-}
-
-/**
- * Fold a day's events into one row per distinct record.
- * @param events - the day's events.
- * @returns the groups, in the order they first appear.
- */
-function groupEvents(events: readonly Event[]): EventGroup[] {
-  const seen = new Map<string, EventGroup>()
-  for (const event of events) {
-    const key = `${event.tool}|${event.line.label}|${event.line.clock}`
-    const held = seen.get(key)
-    if (held === undefined) {
-      const group: EventGroup = {
-        key,
-        label: title(event.line.label),
-        tool: words(event.tool),
-        clock: event.line.clock,
-        count: 1,
-        amount: event.line.amount,
-      }
-      seen.set(key, group)
-      continue
-    }
-    seen.set(key, { ...held, count: held.count + 1 })
+function toTask(entry: {
+  readonly id: string
+  readonly title: string
+  readonly kind: string
+  readonly scheduledAt: string
+  readonly status: string
+}): Task {
+  const at = new Date(entry.scheduledAt)
+  const readable = !Number.isNaN(at.getTime())
+  return {
+    id: entry.id,
+    label: title(entry.title),
+    kind: kindWord(entry.kind),
+    status: statusWord(entry.status),
+    day: readable ? `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}` : '',
+    clock: readable ? `${pad(at.getHours())}:${pad(at.getMinutes())}` : '',
   }
-  return [...seen.values()]
+}
+
+/** The words a rule goes by. */
+const KINDS: Record<string, string> = {
+  after: 'Once',
+  at: 'Once',
+  every: 'Repeating',
+  daily: 'Daily',
+  weekly: 'Weekly',
+  cron: 'Cron',
+  rrule: 'Repeating',
 }
 
 /**
- * The figure at the end of a grouped row: money if it carries any, otherwise
- * how many times the record was stored.
- * @param group - the group.
- * @returns the text, or ''.
+ * A rule as a word.
+ * @param kind - the stored discriminator.
+ * @returns the word to draw.
  */
-function trailOf(group: EventGroup): string {
-  if (group.amount !== null) return money(group.amount)
-  if (group.count > 1) return `${group.count} times`
-  return ''
+function kindWord(kind: string): string {
+  return KINDS[kind] ?? title(kind)
 }
 
 /**
- * A record as a chip on its square: the time first, then what it is.
- * @param event - the event.
+ * A task's status as a word.
+ * @param status - the stored status.
+ * @returns the word to draw.
+ */
+function statusWord(status: string): string {
+  return title(status)
+}
+
+/**
+ * What the page says before it can draw a month.
+ * @param state - the read state.
+ * @returns the sentence.
+ */
+function notice(state: ScheduleState): string {
+  if (state.status === 'error') return `The Host would not read its calendar (${state.reason}).`
+  if (state.status === 'ready') return 'The Host has nothing scheduled.'
+  if (state.status === 'loading') return 'Reading the Host calendar.'
+  return 'The Host has not offered its calendar to this page yet.'
+}
+
+/**
+ * A task as a chip: the time first, then what it is.
+ * @param task - the task.
  * @returns the chip text.
  */
-function chipOf(event: Event): string {
-  const label = title(event.line.label)
-  if (event.line.clock === '') return label
-  return `${event.line.clock} ${label}`
+function chipOf(task: Task): string {
+  return `${task.clock} ${task.label}`
 }
 
 /**
  * What a square says to a screen reader.
  * @param day - the day.
- * @param count - how many events it holds.
+ * @param count - how many tasks it holds.
  * @returns the sentence.
  */
 function dayWords(day: string, count: number): string {
@@ -280,33 +270,11 @@ function dayWords(day: string, count: number): string {
 }
 
 /**
- * How many events a day holds, in words.
+ * How many tasks a day holds, in words.
  * @param count - the count.
  * @returns the phrase.
  */
 function entriesText(count: number): string {
   if (count === 1) return '1 entry'
   return `${count} entries`
-}
-
-/**
- * The times a repeating tool uses, each said once.
- * @param lines - the tool's lines.
- * @returns the distinct times, in the order they were stored.
- */
-function distinctTimes(lines: readonly Line[]): string[] {
-  const seen = new Set<string>()
-  for (const line of lines) seen.add(clockText(line.clock, line.settled))
-  return [...seen]
-}
-
-/**
- * A repeating time, and whether it is done.
- * @param clock - `hh:mm`.
- * @param settled - the stored flag, or null.
- * @returns the phrase.
- */
-function clockText(clock: string, settled: boolean | null): string {
-  if (settled === true) return `${clock} done`
-  return clock
 }

@@ -132,7 +132,7 @@ function Layer({ route }: { route: RebarRoute }) {
 
       <div className={css.body} ref={body}>
         {route.kind === 'hub' ? <PagesHub archive={archived} /> : null}
-        {route.kind === 'calendar' ? <PagesCalendar archive={archived} /> : null}
+        {route.kind === 'calendar' ? <PagesCalendar /> : null}
         {route.kind === 'tool' && math === null
           ? <PagesTool archive={archived} name={route.name} />
           : null}
