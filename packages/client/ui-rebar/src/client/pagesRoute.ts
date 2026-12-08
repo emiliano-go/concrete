@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react'
 export type RebarRoute =
   | { readonly kind: 'hub' }
   | { readonly kind: 'tool'; readonly name: string }
+  | { readonly kind: 'calendar' }
   | { readonly kind: 'records' }
   | { readonly kind: 'health' }
   | { readonly kind: 'missing'; readonly path: string }
@@ -36,6 +37,7 @@ export function parseRoute(hash: string): RebarRoute | null {
   const rest = path.slice(REBAR_PREFIX.length)
   if (rest === '' || rest === '/') return { kind: 'hub' }
   const parts = rest.split('/').filter((part) => part !== '')
+  if (parts.length === 1 && parts[0] === 'calendar') return { kind: 'calendar' }
   if (parts.length === 1 && parts[0] === 'records') return { kind: 'records' }
   if (parts.length === 1 && parts[0] === 'health') return { kind: 'health' }
   if (parts.length === 2 && parts[0] === 'tools') {
@@ -52,6 +54,7 @@ export function parseRoute(hash: string): RebarRoute | null {
 export function routeHash(route: RebarRoute): string {
   switch (route.kind) {
     case 'hub': return `#${REBAR_PREFIX}`
+    case 'calendar': return `#${REBAR_PREFIX}/calendar`
     case 'records': return `#${REBAR_PREFIX}/records`
     case 'health': return `#${REBAR_PREFIX}/health`
     case 'tool': return `#${REBAR_PREFIX}/tools/${encodeURIComponent(route.name)}`
@@ -61,6 +64,7 @@ export function routeHash(route: RebarRoute): string {
 
 /** Hashes for the pages that are not a single tool. */
 export const HUB_HASH = routeHash({ kind: 'hub' })
+export const CALENDAR_HASH = routeHash({ kind: 'calendar' })
 export const RECORDS_HASH = routeHash({ kind: 'records' })
 export const HEALTH_HASH = routeHash({ kind: 'health' })
 

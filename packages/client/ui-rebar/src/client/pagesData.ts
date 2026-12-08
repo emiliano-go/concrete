@@ -120,9 +120,12 @@ export function useHealth(): Loaded<Health> {
   return useRead<Health>('/healthz')
 }
 
+/** The fields a row can be named by, most specific first. */
+export const LABEL_KEYS = ['title', 'item', 'value', 'name'] as const
+
 /** The name a row should be drawn under. */
 export function rowLabel(row: Row): string {
-  for (const key of ['title', 'item', 'value', 'name']) {
+  for (const key of LABEL_KEYS) {
     const value = row[key]
     if (typeof value === 'string' && value.trim() !== '') return value.trim()
     if (typeof value === 'number') return String(value)

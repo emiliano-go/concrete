@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom'
 import { closePage, openPage, useRebarRoute, type RebarRoute } from './pagesRoute.ts'
 import { useArchive, type Archive, type Loaded } from './pagesData.ts'
 import { PagesHub } from './PagesHub.tsx'
+import { PagesCalendar } from './PagesCalendar.tsx'
 import { PagesTool } from './PagesTool.tsx'
 import { PagesRecords } from './PagesRecords.tsx'
 import { PagesHealth } from './PagesHealth.tsx'
@@ -86,6 +87,13 @@ function Layer({ route }: { route: RebarRoute }) {
           </button>
           <button
             type="button"
+            className={tabClass(route.kind === 'calendar')}
+            onClick={() => { openPage({ kind: 'calendar' }) }}
+          >
+            Calendar
+          </button>
+          <button
+            type="button"
             className={tabClass(route.kind === 'records')}
             onClick={() => { openPage({ kind: 'records' }) }}
           >
@@ -124,6 +132,7 @@ function Layer({ route }: { route: RebarRoute }) {
 
       <div className={css.body} ref={body}>
         {route.kind === 'hub' ? <PagesHub archive={archived} /> : null}
+        {route.kind === 'calendar' ? <PagesCalendar archive={archived} /> : null}
         {route.kind === 'tool' && math === null
           ? <PagesTool archive={archived} name={route.name} />
           : null}

@@ -18,7 +18,8 @@ import {
   type Loaded,
 } from './pagesData.ts'
 import { sendDraft } from './pagesBridge.ts'
-import { FieldSchema, RecordTable } from './PagesTable.tsx'
+import { FieldSchema } from './PagesTable.tsx'
+import { RecordLines } from './RecordLines.tsx'
 import css from './Pages.module.css'
 
 /**
@@ -147,7 +148,7 @@ export function PagesTool({ archive, name }: { archive: Loaded<Archive>; name: s
           ) : null}
 
           <h2 className={css.h2}>Stored records</h2>
-          <RecordTable tool={tool} />
+          <RecordLines tool={tool} />
         </>
       )}
     </div>

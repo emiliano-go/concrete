@@ -8,7 +8,8 @@
 import { useMemo, useState } from 'react'
 import { openPage } from './pagesRoute.ts'
 import { toolData, toolNames, type Archive, type Loaded } from './pagesData.ts'
-import { RecordTable, columns, rowHaystack } from './PagesTable.tsx'
+import { columns, rowHaystack } from './PagesTable.tsx'
+import { RecordLines } from './RecordLines.tsx'
 import css from './Pages.module.css'
 
 /**
@@ -91,7 +92,7 @@ export function PagesRecords({ archive }: { archive: Loaded<Archive> }) {
               {section.count}
             </span>
           </h2>
-          <RecordTable tool={section.tool} />
+          <RecordLines tool={section.tool} />
           <p className={css.hint} style={{ marginTop: 6 }}>
             {columns(section.tool).join(' · ')}
           </p>

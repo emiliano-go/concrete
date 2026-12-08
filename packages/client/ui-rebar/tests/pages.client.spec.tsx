@@ -9,6 +9,8 @@ import { PagesRecords } from '../src/client/PagesRecords.tsx'
 import { TOOL_GROUPS } from '../src/client/tools.ts'
 import { MATH_GROUP_TITLE, MATH_TOOLS, mathTool } from '../src/client/mathTools.ts'
 import { PagesMath } from '../src/client/PagesMath.tsx'
+import { PagesCalendar } from '../src/client/PagesCalendar.tsx'
+import { agenda, dayOf } from '../src/client/shape.ts'
 import type { Archive, Loaded } from '../src/client/pagesData.ts'
 
 afterEach(cleanup)
@@ -95,25 +97,52 @@ describe('PagesHub', () => {
 })
 
 describe('PagesTool', () => {
-  it('takes the field kind from what is stored', () => {
+  it('shows the stored row as a line, with its money and its day', () => {
     render(<PagesTool archive={loaded(ARCHIVE)} name="expenses" />)
-    // The field appears both as a schema row and as a table heading.
-    expect(screen.getAllByText('amount').length).toBeGreaterThan(1)
-    expect(screen.getAllByText('money').length).toBeGreaterThan(0)
+    // The schema still says what each field holds; the line shows the value.
+    expect(screen.getByText('money')).toBeTruthy()
     expect(screen.getAllByText('$25.00').length).toBeGreaterThan(0)
+    expect(screen.getByText('lunch')).toBeTruthy()
+    // The date is read as a day, not echoed back as an ISO string.
+    expect(screen.getAllByText(/Tue 8 Dec 2026-12-08|Tue 8 Dec/).length).toBeGreaterThan(0)
+    expect(screen.queryByText('2026-12-08')).toBeNull()
   })
 
   it('draws a stored boolean as done or open, not as true or false', () => {
     render(<PagesTool archive={loaded(ARCHIVE)} name="shopping" />)
-    expect(screen.getAllByText('done').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('open').length).toBeGreaterThan(0)
-    expect(screen.queryByText('true')).toBeNull()
-    expect(screen.queryByText('false')).toBeNull()
+    const text = screen.getAllByRole('listitem').map((item) => item.textContent ?? '').join(' ')
+    expect(text).toContain('open')
+    expect(text).toContain('done')
+    expect(text).not.toContain('true')
+    expect(text).not.toContain('false')
   })
 
   it('says a tool it does not know is unknown, and names it', () => {
     render(<PagesTool archive={loaded(ARCHIVE)} name="telepathy" />)
     expect(screen.getByText(/no tool called telepathy/i)).toBeTruthy()
+  })
+})
+
+describe('PagesCalendar', () => {
+  it('draws every dated record on one agenda', () => {
+    render(<PagesCalendar archive={loaded(ARCHIVE)} />)
+    expect(screen.getByText('Calendar')).toBeTruthy()
+    expect(screen.getByText('lunch')).toBeTruthy()
+  })
+
+  it('reads a day only from something that is a day', () => {
+    expect(dayOf('2026-12-11')).toBe('2026-12-11')
+    expect(dayOf('2026-12-11T14:00:00')).toBe('2026-12-11')
+    expect(dayOf('14:00')).toBe('')
+    expect(dayOf('')).toBe('')
+  })
+
+  it('puts dated records on their own day, and the undated nowhere', () => {
+    const plan = agenda(ARCHIVE, '2026-12-08')
+    expect(plan.days.map((day) => day.day)).toEqual(['2026-12-08'])
+    expect(plan.days[0]?.events[0]?.line.label).toBe('lunch')
+    // shopping has no date field with a day in it, so it never reaches the agenda
+    expect(plan.days[0]?.events.length).toBe(1)
   })
 })
 
