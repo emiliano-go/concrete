@@ -14,6 +14,7 @@ import {
   type Loaded,
 } from './pagesData.ts'
 import { TOOL_GROUPS } from './tools.ts'
+import { MATH_GROUP_TITLE, MATH_TOOLS } from './mathTools.ts'
 import css from './Pages.module.css'
 
 /** A card's count, in the live colour only when there is something in it. */
@@ -110,6 +111,36 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
           </div>
         </section>
       ))}
+
+      <section>
+        <h2 className={css.h2}>{MATH_GROUP_TITLE}</h2>
+        <div className={css.grid}>
+          {MATH_TOOLS.map((entry) => (
+            <button
+              key={entry.name}
+              type="button"
+              className={css.card}
+              onClick={() => { openPage({ kind: 'tool', name: entry.name }) }}
+            >
+              <span className={css.cardTop}>
+                <span className={css.cardName}>{entry.name}</span>
+              </span>
+              <span className={css.cardFields}>
+                {entry.args.length === 0 ? (
+                  <span className={css.field}>no arguments</span>
+                ) : entry.args.slice(0, 5).map((arg) => (
+                  <span key={arg.name} className={css.field}>{arg.name}</span>
+                ))}
+              </span>
+              <span className={css.cardSample}>{entry.role}</span>
+            </button>
+          ))}
+        </div>
+        <p className={css.hint}>
+          These run the math server rather than keeping records, so a page here
+          says what the call answers instead of what is stored.
+        </p>
+      </section>
 
       {extra.length > 0 ? (
         <section>

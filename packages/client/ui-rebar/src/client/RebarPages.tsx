@@ -14,6 +14,8 @@ import { PagesHub } from './PagesHub.tsx'
 import { PagesTool } from './PagesTool.tsx'
 import { PagesRecords } from './PagesRecords.tsx'
 import { PagesHealth } from './PagesHealth.tsx'
+import { PagesMath } from './PagesMath.tsx'
+import { mathTool } from './mathTools.ts'
 import css from './Pages.module.css'
 
 /** A tab's classes, with the active one marked. */
@@ -43,6 +45,7 @@ function Layer({ route }: { route: RebarRoute }) {
   const body = useRef<HTMLDivElement | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
   const name = route.kind === 'tool' ? route.name : ''
+  const math = route.kind === 'tool' ? mathTool(route.name) : null
 
   // A page opens focused, so Tab moves through the page and not the transcript
   // it is covering.
@@ -121,7 +124,10 @@ function Layer({ route }: { route: RebarRoute }) {
 
       <div className={css.body} ref={body}>
         {route.kind === 'hub' ? <PagesHub archive={archived} /> : null}
-        {route.kind === 'tool' ? <PagesTool archive={archived} name={route.name} /> : null}
+        {route.kind === 'tool' && math === null
+          ? <PagesTool archive={archived} name={route.name} />
+          : null}
+        {math === null ? null : <PagesMath tool={math} />}
         {route.kind === 'records' ? <PagesRecords archive={archived} /> : null}
         {route.kind === 'health' ? <PagesHealth /> : null}
         {route.kind === 'missing' ? (

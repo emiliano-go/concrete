@@ -26,7 +26,7 @@ import css from './Pages.module.css'
  * @param props - the phrase and nothing else.
  * @returns the callout, which copies when the composer is not there to take it.
  */
-function SayIt({ sample }: { sample: string }) {
+export function SayIt({ sample }: { sample: string }) {
   const [note, setNote] = useState('')
   if (sample === '') return null
   const use = (): void => {

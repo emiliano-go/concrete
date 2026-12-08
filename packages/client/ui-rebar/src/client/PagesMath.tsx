@@ -1,0 +1,68 @@
+/**
+ * One math tool's page: what it answers, what it takes, and what it is worse at.
+ *
+ * This is deliberately not the record page with the rows taken out. A reader
+ * arriving here wants to know whether to call it at all, so the arguments and
+ * the honest comparison with its neighbours carry the page.
+ */
+import { MATH_GROUP_TITLE, type MathTool } from './mathTools.ts'
+import { openPage } from './pagesRoute.ts'
+import { SayIt } from './PagesTool.tsx'
+import css from './Pages.module.css'
+
+/**
+ * One math tool, in full.
+ * @param props - the catalogue entry for the tool the route names.
+ * @returns the tool page.
+ */
+export function PagesMath({ tool }: { tool: MathTool }) {
+  return (
+    <div className={css.sheet}>
+      <div className={css.crumb}>
+        <button
+          type="button"
+          className={css.crumbLink}
+          onClick={() => { openPage({ kind: 'hub' }) }}
+        >
+          Overview
+        </button>
+        <span aria-hidden="true">/</span>
+        <span>{MATH_GROUP_TITLE}</span>
+      </div>
+
+      <h1 className={css.h1}>{tool.name}</h1>
+      <p className={css.lede}>{tool.role}</p>
+
+      <SayIt sample={tool.example} />
+
+      <h2 className={css.h2}>Arguments</h2>
+      {tool.args.length === 0 ? (
+        <p className={css.hint}>It takes no arguments.</p>
+      ) : (
+        <div className={css.tableWrap}>
+          <table className={css.table}>
+            <thead>
+              <tr>
+                <th className={css.th}>argument</th>
+                <th className={css.th}>when</th>
+                <th className={css.th}>what it carries</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tool.args.map((arg) => (
+                <tr key={arg.name}>
+                  <td className={`${css.td} ${css.tdMain}`}>{arg.name}</td>
+                  <td className={css.td}>{arg.required ? 'required' : 'optional'}</td>
+                  <td className={css.td}>{arg.summary}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h2 className={css.h2}>What it does</h2>
+      <p className={css.body}>{tool.body}</p>
+    </div>
+  )
+}

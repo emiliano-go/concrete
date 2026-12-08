@@ -7,6 +7,8 @@ import { PagesHub } from '../src/client/PagesHub.tsx'
 import { PagesTool } from '../src/client/PagesTool.tsx'
 import { PagesRecords } from '../src/client/PagesRecords.tsx'
 import { TOOL_GROUPS } from '../src/client/tools.ts'
+import { MATH_GROUP_TITLE, MATH_TOOLS, mathTool } from '../src/client/mathTools.ts'
+import { PagesMath } from '../src/client/PagesMath.tsx'
 import type { Archive, Loaded } from '../src/client/pagesData.ts'
 
 afterEach(cleanup)
@@ -117,5 +119,34 @@ describe('PagesRecords', () => {
     fireEvent.change(box, { target: { value: 'olive' } })
     expect(screen.queryByText('lunch')).toBeNull()
     expect(screen.getByText('olive oil')).toBeTruthy()
+  })
+})
+
+describe('math pages', () => {
+  it('answers at a tool route, since math tools are tools', () => {
+    expect(parseRoute('#/rebar/tools/math_ladder')).toEqual({
+      kind: 'tool',
+      name: 'math_ladder',
+    })
+    expect(mathTool('math_ladder')?.args[0]?.name).toBe('statement')
+    expect(mathTool('telepathy')).toBeNull()
+  })
+
+  it('gives a math tool its arguments and its limits', () => {
+    const ladder = mathTool('math_ladder')
+    if (ladder === null) throw new Error('math_ladder is missing from the catalogue')
+    render(<PagesMath tool={ladder} />)
+    expect(screen.getByRole('heading', { name: 'math_ladder' })).toBeTruthy()
+    expect(screen.getByText('statement')).toBeTruthy()
+    expect(screen.getByText('required')).toBeTruthy()
+    expect(screen.getByText(/stronger of the two ways to prove/i)).toBeTruthy()
+  })
+
+  it('lists every math tool beside the record tools', () => {
+    render(<PagesHub archive={loaded(ARCHIVE)} />)
+    expect(screen.getByText(MATH_GROUP_TITLE)).toBeTruthy()
+    for (const tool of MATH_TOOLS) {
+      expect(screen.getByText(tool.name)).toBeTruthy()
+    }
   })
 })
