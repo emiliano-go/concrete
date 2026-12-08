@@ -21,14 +21,20 @@ The network and the tool package live in separate repositories:
 
 ### The math model
 
-[emiliano-go/rebar-math](https://github.com/emiliano-go/rebar-math) is the same network pointed at Lean: it writes a proof, Lean judges it, and the diagnostics go back into the next round. The bundle carries one row for it, `mcp-server-rebar-math`, so a session sees four tools:
+[emiliano-go/rebar-math](https://github.com/emiliano-go/rebar-math) is the same network pointed at Lean: it writes a proof, Lean judges it, and the diagnostics go back into the next round. The bundle carries one row for it, `mcp-server-rebar-math`, so a session sees five tools:
 
 | Tool | What it is |
 |---|---|
+| `math_ask` | read a question in words as the statement it is about, then check it |
 | `math_status` | what is installed, with the path of each piece |
 | `math_check` | compile Lean source through the oracle |
 | `math_ladder` | the tactic ladder: search, and no model |
 | `math_prove` | the repair loop, with Lean as the judge |
+
+`math_ask` takes the words a person typed. It reads the sentence as a Lean
+statement, quotes the reading it chose, and checks that, so an informal
+question is answered and a wrong reading shows up as a statement to argue
+with.
 
 ```sh
 scripts/rebar-math-setup.sh          # clone it, then report what is missing
