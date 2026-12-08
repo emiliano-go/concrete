@@ -16,7 +16,11 @@
 .thinking {
   padding: 8px 12px;
   border-radius: var(--dsw-radius-md);
-  background: var(--dsw-alias-bg-layer-1);
+  background: var(--dsw-alias-bg-layer-2);
+  /* The light theme gives bg-base, layer-1 and layer-2 the same colour, so a
+     surface cannot separate itself with a fill there; the hairline edge is the
+     only device that reads in both themes. */
+  border: 0.5px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-secondary);
   overflow-wrap: anywhere;
 }

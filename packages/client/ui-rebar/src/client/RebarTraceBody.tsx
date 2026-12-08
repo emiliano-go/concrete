@@ -86,7 +86,8 @@ function FlowNode({ event, last, renderMarkdown }: {
   const chips: Array<[string, string]> = []
   if (event.tool !== undefined) chips.push(['tool', String(event.tool)])
   if (event.action !== undefined) chips.push(['action', String(event.action)])
-  if (event.reason !== undefined) chips.push(['reason', String(event.reason)])
+  // The reason is prose and the body already says it; a chip that repeats the
+  // sentence below it costs a line and teaches nothing.
   if (typeof event.ms === 'number') chips.push(['', `${event.ms}ms`])
   return (
     <li className={`${css.node} ${last ? css.last : ''}`}>
