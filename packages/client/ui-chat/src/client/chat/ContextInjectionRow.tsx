@@ -55,6 +55,7 @@ export function ContextInjectionRow({ content, source, producer, form, t }: Cont
         ? <span data-context-recall-icon><ReferenceIconRegular kind="session" /></span>
         : <IconContextInjectionOutlineRegular size={14} />}
       chevronClassName={css.chevron}
+      titleClassName={css.title}
       title={single !== undefined ? t(single.type === 'tool-addition' ? 'message.toolAdded' : 'message.toolRemoved', { name: single.toolName }) : t(toolBlocks !== undefined ? 'message.toolsUpdated' : producer.role === 'recall' ? 'message.contextRecall' : 'message.contextInjection')}
       collapsedContent={toolSummary !== null ? (
         <>
