@@ -51,7 +51,7 @@ export function PagesHealth() {
 
   return (
     <div className={css.sheet}>
-      <p className={css.kicker}>the model, running</p>
+      <p className={css.kicker}>The model, running</p>
       <h1 className={css.h1}>Health</h1>
       <p className={css.lede}>
         rebar serves these pages and the conversation from the same process, so
@@ -64,25 +64,25 @@ export function PagesHealth() {
           <span className={css.statValue}>
             {statusWord(body)}
           </span>
-          <span className={css.statLabel}>status</span>
+          <span className={css.statLabel}>Status</span>
         </div>
         <div className={css.stat}>
           <span className={css.statValue}>
             {body === null ? '-' : figure(body.uptime_s, duration)}
           </span>
-          <span className={css.statLabel}>uptime</span>
+          <span className={css.statLabel}>Uptime</span>
         </div>
         <div className={css.stat}>
           <span className={css.statValue}>
             {body === null ? '-' : figure(body.rss_mb, megabytes)}
           </span>
-          <span className={css.statLabel}>resident</span>
+          <span className={css.statLabel}>Resident</span>
         </div>
         <div className={css.stat}>
           <span className={css.statValue}>
             {body === null ? '-' : figure(body.inflight, String)}
           </span>
-          <span className={css.statLabel}>in flight</span>
+          <span className={css.statLabel}>In flight</span>
         </div>
       </div>
 
@@ -96,15 +96,15 @@ export function PagesHealth() {
 
       {body !== null ? (
         <div className={css.kv}>
-          <div className={css.kvKey}>model</div>
+          <div className={css.kvKey}>Model</div>
           <div className={css.kvValue}>{body.model}</div>
-          <div className={css.kvKey}>workspace</div>
+          <div className={css.kvKey}>Workspace</div>
           <div className={css.kvValue}>{body.user}</div>
-          <div className={css.kvKey}>uptime, seconds</div>
+          <div className={css.kvKey}>Uptime, seconds</div>
           <div className={css.kvValue}>{figure(body.uptime_s, (value) => value.toFixed(1))}</div>
-          <div className={css.kvKey}>resident, MB</div>
+          <div className={css.kvKey}>Resident, MB</div>
           <div className={css.kvValue}>{figure(body.rss_mb, megabytes)}</div>
-          <div className={css.kvKey}>requests in flight</div>
+          <div className={css.kvKey}>Requests in flight</div>
           <div className={css.kvValue}>{figure(body.inflight, String)}</div>
         </div>
       ) : null}

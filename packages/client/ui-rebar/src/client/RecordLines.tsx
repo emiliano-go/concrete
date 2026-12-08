@@ -19,7 +19,7 @@ function metaFor(line: Line): string {
   const parts: string[] = []
   const when = lineWhen(line)
   if (when !== '') parts.push(when)
-  if (line.settled !== null) parts.push(line.settled ? 'done' : 'open')
+  if (line.settled !== null) parts.push(line.settled ? 'Done' : 'Open')
   for (const extra of line.rest) parts.push(extra)
   return parts.join(' · ')
 }

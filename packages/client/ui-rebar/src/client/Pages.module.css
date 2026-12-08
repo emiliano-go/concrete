@@ -634,7 +634,7 @@
 
 .event {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 2px 10px;
   padding: 7px 0;
@@ -684,4 +684,129 @@
   color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+}
+
+.eventAmount {
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---------- the month grid ---------- */
+
+.calBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 20px 0 10px;
+}
+
+.calMonth {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.calNav {
+  display: flex;
+  gap: 6px;
+}
+
+.calStep {
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  padding: 4px 10px;
+  corner-shape: round;
+  border-radius: 999px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .calStep:hover {
+    border-color: var(--dsw-alias-border-l3);
+    background: var(--dsw-alias-bg-layer-2);
+  }
+}
+
+.calGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.calHead {
+  padding: 0 0 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+/* A square is a button, so the whole day is the target. A chosen day is
+   outlined rather than filled, because the events inside must stay readable. */
+.calCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 84px;
+  padding: 6px;
+  font: inherit;
+  text-align: left;
+  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.calOut {
+  color: var(--dsw-alias-label-tertiary);
+  background: transparent;
+  border-color: transparent;
+}
+
+.calDay {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.calToday .calDay {
+  color: var(--dsw-alias-state-business-primary);
+  font-weight: 700;
+}
+
+.calChosen {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.calEvent {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calMore {
+  margin-top: auto;
+  font-size: 10px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .calCell:hover {
+    border-color: var(--dsw-alias-border-l3);
+  }
 }

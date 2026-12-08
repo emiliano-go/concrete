@@ -12,6 +12,7 @@
  * many are filled.
  */
 import { fieldKind, LABEL_KEYS, rowLabel, type Archive, type Row, type ToolData } from './pagesData.ts'
+import { title, words } from './labels.ts'
 
 /** One record, reduced to what a line needs. */
 export interface Line {
@@ -230,13 +231,13 @@ export function lineFor(tool: ToolData, row: Row, index: number): Line {
     if (skip.has(field)) continue
     const value = row[field]
     if (value === undefined || value === null || value === '') continue
-    rest.push(`${field} ${String(value)}`)
+    rest.push(`${words(field)}: ${String(value)}`)
     if (rest.length === 3) break
   }
   const raw = row[amountName]
   return {
     key: String(row.id ?? index),
-    label: rowLabel(row),
+    label: title(rowLabel(row)),
     day: dayOf(row[dayName]),
     clock: clockOf(row[clockName]),
     amount: typeof raw === 'number' ? raw : null,

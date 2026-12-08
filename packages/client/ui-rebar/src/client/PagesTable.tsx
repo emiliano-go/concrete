@@ -6,6 +6,7 @@
  * row can never disagree with the thing that produced them.
  */
 import type { ToolData } from './pagesData.ts'
+import { words } from './labels.ts'
 import { fieldKind, money, rowLabel, toolFields } from './pagesData.ts'
 import css from './Pages.module.css'
 
@@ -108,8 +109,8 @@ export function FieldSchema({ tool }: { tool: ToolData }) {
             }).length
             return (
               <tr key={field}>
-                <td className={`${css.td} ${css.tdMain}`}>{field}</td>
-                <td className={`${css.td} ${css.muted}`}>{fieldKind(tool, field)}</td>
+                <td className={`${css.td} ${css.tdMain}`}>{words(field)}</td>
+                <td className={`${css.td} ${css.muted}`}>{words(fieldKind(tool, field))}</td>
                 <td className={`${css.td} ${css.num} ${filled === 0 ? css.muted : ''}`}>
                   {tool.records.length === 0 ? '-' : `${filled} of ${tool.records.length}`}
                 </td>

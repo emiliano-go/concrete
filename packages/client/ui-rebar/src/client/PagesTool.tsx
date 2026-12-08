@@ -7,6 +7,7 @@
  */
 import { useState } from 'react'
 import { closePage, openPage } from './pagesRoute.ts'
+import { titleCase, words } from './labels.ts'
 import {
   copyText,
   groupFor,
@@ -64,7 +65,7 @@ function MissingTool({ error, busy, name }: { error: string; busy: boolean; name
     )
   }
   if (busy) return <p className={css.empty}>Reading the archive…</p>
-  return <p className={css.empty}>The model has no tool called {name}.</p>
+  return <p className={css.empty}>The model has no tool called {words(name)}.</p>
 }
 
 /** How much the tool has stored, in one sentence. */
@@ -97,10 +98,10 @@ export function PagesTool({ archive, name }: { archive: Loaded<Archive>; name: s
           Overview
         </button>
         <span aria-hidden="true">/</span>
-        <span>{group ?? 'tools'}</span>
+        <span>{titleCase(group ?? 'Tools')}</span>
       </div>
 
-      <h1 className={css.h1}>{name}</h1>
+      <h1 className={css.h1}>{words(name)}</h1>
 
       {tool === null && (
         <MissingTool error={archive.error} busy={archive.busy} name={name} />

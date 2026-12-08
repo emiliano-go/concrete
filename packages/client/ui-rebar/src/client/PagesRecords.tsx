@@ -7,6 +7,7 @@
  */
 import { useMemo, useState } from 'react'
 import { openPage } from './pagesRoute.ts'
+import { words } from './labels.ts'
 import { toolData, toolNames, type Archive, type Loaded } from './pagesData.ts'
 import { columns, rowHaystack } from './PagesTable.tsx'
 import { RecordLines } from './RecordLines.tsx'
@@ -46,7 +47,7 @@ export function PagesRecords({ archive }: { archive: Loaded<Archive> }) {
 
   return (
     <div className={css.sheet}>
-      <p className={css.kicker}>the archive</p>
+      <p className={css.kicker}>The archive</p>
       <h1 className={css.h1}>Every record</h1>
       <p className={css.lede}>{summary}</p>
 
@@ -84,9 +85,9 @@ export function PagesRecords({ archive }: { archive: Loaded<Archive> }) {
               type="button"
               className={css.crumbLink}
               onClick={() => { openPage({ kind: 'tool', name: section.name }) }}
-              title={`Open the ${section.name} page`}
+              title={`Open the ${words(section.name)} page`}
             >
-              {section.name}
+              {words(section.name)}
             </button>
             <span className={css.count} style={{ marginLeft: 8 }}>
               {section.count}
@@ -94,7 +95,7 @@ export function PagesRecords({ archive }: { archive: Loaded<Archive> }) {
           </h2>
           <RecordLines tool={section.tool} />
           <p className={css.hint} style={{ marginTop: 6 }}>
-            {columns(section.tool).join(' · ')}
+            {columns(section.tool).map((field) => words(field)).join(' · ')}
           </p>
         </section>
       ))}

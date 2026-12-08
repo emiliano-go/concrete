@@ -6,6 +6,7 @@
  * nothing stored yet is still visible instead of silently missing.
  */
 import { routeHash } from './pagesRoute.ts'
+import { titleCase, words } from './labels.ts'
 import {
   money,
   sampleFor,
@@ -42,7 +43,7 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
 
   return (
     <div className={css.sheet}>
-      <p className={css.kicker}>rebar, up close</p>
+      <p className={css.kicker}>Rebar, up close</p>
       <h1 className={css.h1}>Everything the model keeps</h1>
       <p className={css.lede}>
         rebar answers from records it owns rather than from memory of the
@@ -53,7 +54,7 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
       <div className={css.stats}>
         <div className={css.stat}>
           <span className={css.statValue}>{data === null ? '-' : data.total}</span>
-          <span className={css.statLabel}>records</span>
+          <span className={css.statLabel}>Records</span>
         </div>
         <div className={css.stat}>
           <span className={css.statValue}>
@@ -61,11 +62,11 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
               ? TOOL_GROUPS.reduce((n, g) => n + g.tools.length, 0)
               : `${inUse} of ${Object.keys(data.tools).length}`}
           </span>
-          <span className={css.statLabel}>tools in use</span>
+          <span className={css.statLabel}>Tools in use</span>
         </div>
         <div className={css.stat}>
           <span className={css.statValue}>{data === null ? '-' : money(spend)}</span>
-          <span className={css.statLabel}>tracked spend</span>
+          <span className={css.statLabel}>Tracked spend</span>
         </div>
       </div>
 
@@ -79,7 +80,7 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
 
       {TOOL_GROUPS.map((group) => (
         <section key={group.title}>
-          <h2 className={css.h2}>{group.title}</h2>
+          <h2 className={css.h2}>{titleCase(group.title)}</h2>
           <div className={css.grid}>
             {group.tools.map((entry) => {
               const tool = data?.tools[entry.name]
@@ -90,15 +91,15 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
                   key={entry.name}
                   className={css.card}
                   href={routeHash({ kind: 'tool', name: entry.name })}
-                  aria-label={`Open the ${entry.name} page`}
+                  aria-label={`Open the ${words(entry.name)} page`}
                 >
                   <span className={css.cardTop}>
-                    <span className={css.cardName}>{entry.name}</span>
+                    <span className={css.cardName}>{words(entry.name)}</span>
                     <span className={countClass(count)}>{count}</span>
                   </span>
                   <span className={css.cardFields}>
                     {entry.fields.slice(0, 5).map((field) => (
-                      <span key={field} className={css.field}>{field}</span>
+                      <span key={field} className={css.field}>{words(field)}</span>
                     ))}
                   </span>
                   <span className={css.cardSample}>{entry.sample}</span>
@@ -121,10 +122,10 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
               key={entry.name}
               className={css.card}
               href={routeHash({ kind: 'tool', name: entry.name })}
-              aria-label={`Open the ${entry.name} page`}
+              aria-label={`Open the ${words(entry.name)} page`}
             >
               <span className={css.cardTop}>
-                <span className={css.cardName}>{entry.name}</span>
+                <span className={css.cardName}>{words(entry.name)}</span>
               </span>
               <span className={css.cardFields}>
                 {entry.args.length === 0 ? (
@@ -155,10 +156,10 @@ export function PagesHub({ archive }: { archive: Loaded<Archive> }) {
                   key={name}
                   className={css.card}
                   href={routeHash({ kind: 'tool', name })}
-                  aria-label={`Open the ${name} page`}
+                  aria-label={`Open the ${words(name)} page`}
                 >
                   <span className={css.cardTop}>
-                    <span className={css.cardName}>{name}</span>
+                    <span className={css.cardName}>{words(name)}</span>
                     <span className={countClass(tool?.count ?? 0)}>{tool?.count ?? 0}</span>
                   </span>
                   <span className={css.cardSample}>

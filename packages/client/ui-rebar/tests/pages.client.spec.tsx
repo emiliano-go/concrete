@@ -11,6 +11,8 @@ import { MATH_GROUP_TITLE, MATH_TOOLS, mathTool } from '../src/client/mathTools.
 import { PagesMath } from '../src/client/PagesMath.tsx'
 import { PagesCalendar } from '../src/client/PagesCalendar.tsx'
 import { agenda, dayOf } from '../src/client/shape.ts'
+import { words } from '../src/client/labels.ts'
+import { monthGrid, monthTitle, shiftMonth } from '../src/client/month.ts'
 import type { Archive, Loaded } from '../src/client/pagesData.ts'
 
 afterEach(cleanup)
@@ -83,8 +85,8 @@ describe('PagesHub', () => {
         expect(hrefs).toContain(`#/rebar/tools/${tool.name}`)
       }
     }
-    expect(screen.getByText('expenses')).toBeTruthy()
-    expect(screen.getByText('meetings')).toBeTruthy()
+    expect(screen.getByText('Expenses')).toBeTruthy()
+    expect(screen.getByText('Meetings')).toBeTruthy()
     expect(screen.getByText('Everything the model keeps')).toBeTruthy()
   })
 
@@ -92,7 +94,7 @@ describe('PagesHub', () => {
     render(<PagesHub archive={loaded(null, 'the model answered 500')} />)
     expect(screen.getByText(/not answering/i).textContent).toContain('500')
     // The tools are still listed, so their pages stay reachable.
-    expect(screen.getByText('shopping')).toBeTruthy()
+    expect(screen.getByText('Shopping')).toBeTruthy()
   })
 })
 
@@ -100,9 +102,9 @@ describe('PagesTool', () => {
   it('shows the stored row as a line, with its money and its day', () => {
     render(<PagesTool archive={loaded(ARCHIVE)} name="expenses" />)
     // The schema still says what each field holds; the line shows the value.
-    expect(screen.getByText('money')).toBeTruthy()
+    expect(screen.getByText('Money')).toBeTruthy()
     expect(screen.getAllByText('$25.00').length).toBeGreaterThan(0)
-    expect(screen.getByText('lunch')).toBeTruthy()
+    expect(screen.getByText('Lunch')).toBeTruthy()
     // The date is read as a day, not echoed back as an ISO string.
     expect(screen.getAllByText(/Tue 8 Dec 2026-12-08|Tue 8 Dec/).length).toBeGreaterThan(0)
     expect(screen.queryByText('2026-12-08')).toBeNull()
@@ -111,8 +113,8 @@ describe('PagesTool', () => {
   it('draws a stored boolean as done or open, not as true or false', () => {
     render(<PagesTool archive={loaded(ARCHIVE)} name="shopping" />)
     const text = screen.getAllByRole('listitem').map((item) => item.textContent ?? '').join(' ')
-    expect(text).toContain('open')
-    expect(text).toContain('done')
+    expect(text).toContain('Open')
+    expect(text).toContain('Done')
     expect(text).not.toContain('true')
     expect(text).not.toContain('false')
   })
@@ -127,7 +129,8 @@ describe('PagesCalendar', () => {
   it('draws every dated record on one agenda', () => {
     render(<PagesCalendar archive={loaded(ARCHIVE)} />)
     expect(screen.getByText('Calendar')).toBeTruthy()
-    expect(screen.getByText('lunch')).toBeTruthy()
+    // The grid draws the record as a chip with its clock, so match the word.
+    expect(screen.getAllByText(/Lunch/).length).toBeGreaterThan(0)
   })
 
   it('reads a day only from something that is a day', () => {
@@ -140,20 +143,49 @@ describe('PagesCalendar', () => {
   it('puts dated records on their own day, and the undated nowhere', () => {
     const plan = agenda(ARCHIVE, '2026-12-08')
     expect(plan.days.map((day) => day.day)).toEqual(['2026-12-08'])
-    expect(plan.days[0]?.events[0]?.line.label).toBe('lunch')
+    expect(plan.days[0]?.events[0]?.line.label).toBe('Lunch')
     // shopping has no date field with a day in it, so it never reaches the agenda
     expect(plan.days[0]?.events.length).toBe(1)
+  })
+})
+
+describe('the month grid', () => {
+  it('draws a month as whole weeks, Monday first, reaching into its neighbours', () => {
+    const weeks = monthGrid('2026-12')
+    expect(weeks.every((week) => week.length === 7)).toBe(true)
+    // December 2026 starts on a Tuesday, so the first week opens on 30 Nov.
+    expect(weeks[0]?.[0]).toBe('2026-11-30')
+    expect(weeks.flat()).toContain('2026-12-08')
+    expect(weeks.flat()).toContain('2026-12-31')
+    // A week holding nothing of December is dropped rather than drawn empty.
+    expect(weeks.flat()).not.toContain('2027-01-04')
+  })
+
+  it('moves one month at a time across a year boundary', () => {
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01')
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+    expect(monthTitle('2026-12')).toBe('December 2026')
+  })
+
+  it('labels its columns and reads a day when one is picked', () => {
+    render(<PagesCalendar archive={loaded(ARCHIVE)} />)
+    expect(screen.getByText('Mon')).toBeTruthy()
+    expect(screen.getByText('Sun')).toBeTruthy()
+    const cell = screen.getByRole('button', { name: 'Tue 8 Dec, 1 entry' })
+    fireEvent.click(cell)
+    expect(screen.getAllByText(/8 Dec|Today/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Lunch/).length).toBeGreaterThan(0)
   })
 })
 
 describe('PagesRecords', () => {
   it('narrows every tool at once from one box', () => {
     render(<PagesRecords archive={loaded(ARCHIVE)} />)
-    expect(screen.getByText('lunch')).toBeTruthy()
+    expect(screen.getByText('Lunch')).toBeTruthy()
     const box = screen.getByLabelText('Search every record')
     fireEvent.change(box, { target: { value: 'olive' } })
-    expect(screen.queryByText('lunch')).toBeNull()
-    expect(screen.getByText('olive oil')).toBeTruthy()
+    expect(screen.queryByText('Lunch')).toBeNull()
+    expect(screen.getByText('Olive oil')).toBeTruthy()
   })
 })
 
@@ -171,7 +203,7 @@ describe('math pages', () => {
     const ladder = mathTool('math_ladder')
     if (ladder === null) throw new Error('math_ladder is missing from the catalogue')
     render(<PagesMath tool={ladder} />)
-    expect(screen.getByRole('heading', { name: 'math_ladder' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Math Ladder' })).toBeTruthy()
     expect(screen.getByText('statement')).toBeTruthy()
     expect(screen.getByText('required')).toBeTruthy()
     expect(screen.getByText(/stronger of the two ways to prove/i)).toBeTruthy()
@@ -181,7 +213,7 @@ describe('math pages', () => {
     render(<PagesHub archive={loaded(ARCHIVE)} />)
     expect(screen.getByText(MATH_GROUP_TITLE)).toBeTruthy()
     for (const tool of MATH_TOOLS) {
-      expect(screen.getByText(tool.name)).toBeTruthy()
+      expect(screen.getByText(words(tool.name))).toBeTruthy()
     }
   })
 
@@ -218,7 +250,7 @@ describe('an archive that outruns the catalogue', () => {
     }
     render(<PagesHub archive={loaded(extra)} />)
     expect(screen.getByText('Other')).toBeTruthy()
-    expect(screen.getByText('triangle_probe')).toBeTruthy()
+    expect(screen.getByText('Triangle Probe')).toBeTruthy()
     expect(parseRoute(routeHash({ kind: 'tool', name: 'triangle_probe' })))
       .toEqual({ kind: 'tool', name: 'triangle_probe' })
   })

@@ -6,6 +6,7 @@
  * the honest comparison with its neighbours carry the page.
  */
 import { MATH_GROUP_TITLE, type MathTool } from './mathTools.ts'
+import { words } from './labels.ts'
 import { openPage } from './pagesRoute.ts'
 import { SayIt } from './PagesTool.tsx'
 import css from './Pages.module.css'
@@ -30,7 +31,7 @@ export function PagesMath({ tool }: { tool: MathTool }) {
         <span>{MATH_GROUP_TITLE}</span>
       </div>
 
-      <h1 className={css.h1}>{tool.name}</h1>
+      <h1 className={css.h1}>{words(tool.name)}</h1>
       <p className={css.lede}>{tool.role}</p>
 
       <SayIt sample={tool.example} />

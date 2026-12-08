@@ -141,7 +141,7 @@ function Layer({ route }: { route: RebarRoute }) {
         {route.kind === 'health' ? <PagesHealth /> : null}
         {route.kind === 'missing' ? (
           <div className={css.sheet}>
-            <p className={css.kicker}>not a page</p>
+            <p className={css.kicker}>Not a page</p>
             <h1 className={css.h1}>There is nothing at that address</h1>
             <p className={css.lede}>
               The link points at <code>{route.path}</code>, which is not one of
