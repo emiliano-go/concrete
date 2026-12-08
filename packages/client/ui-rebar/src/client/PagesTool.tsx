@@ -52,6 +52,29 @@ function SayIt({ sample }: { sample: string }) {
   )
 }
 
+/** What the page says when the tool cannot be shown, grouped by why. */
+function MissingTool({ error, busy, name }: { error: string; busy: boolean; name: string }) {
+  if (error !== '') {
+    return (
+      <p className={css.error}>
+        The model is not answering ({error}), so this page has nothing to show.
+        The tool itself is shipped; it is the archive that could not be read.
+      </p>
+    )
+  }
+  if (busy) return <p className={css.empty}>Reading the archive…</p>
+  return <p className={css.empty}>The model has no tool called {name}.</p>
+}
+
+/** How much the tool has stored, in one sentence. */
+function storedLine(count: number, fieldCount: number): string {
+  if (count === 0) {
+    return 'Nothing stored here yet. The first phrase that reaches this tool creates its first row.'
+  }
+  const rows = count === 1 ? 'row' : 'rows'
+  return `${count} ${rows} stored, across ${fieldCount} fields.`
+}
+
 /**
  * One tool, in full.
  * @param props - the archive and the tool's registry name.
@@ -78,28 +101,13 @@ export function PagesTool({ archive, name }: { archive: Loaded<Archive>; name: s
 
       <h1 className={css.h1}>{name}</h1>
 
-      {tool === null ? (
-        archive.error !== ''
-          ? (
-            <p className={css.error}>
-              The model is not answering ({archive.error}), so this page has
-              nothing to show. The tool itself is shipped; it is the archive
-              that could not be read.
-            </p>
-          )
-          : (
-            <p className={css.empty}>
-              {archive.busy
-                ? 'Reading the archive…'
-                : `The model has no tool called ${name}.`}
-            </p>
-          )
-      ) : (
+      {tool === null && (
+        <MissingTool error={archive.error} busy={archive.busy} name={name} />
+      )}
+      {tool !== null && (
         <>
           <p className={css.lede}>
-            {tool.count === 0
-              ? 'Nothing stored here yet. The first phrase that reaches this tool creates its first row.'
-              : `${tool.count} ${tool.count === 1 ? 'row' : 'rows'} stored, across ${tool.fields.length} fields.`}
+            {storedLine(tool.count, tool.fields.length)}
           </p>
 
           <div className={css.stats}>

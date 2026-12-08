@@ -97,17 +97,18 @@ function Layer({ route }: { route: RebarRoute }) {
           </button>
         </nav>
         <span className={css.spacer} />
-        {archive.data !== null ? (
+        {archive.data !== null && (
           <span className={css.pill}>
             <span className={css.dot} aria-hidden="true" />
             {archive.data.total} saved
           </span>
-        ) : archive.error !== '' ? (
+        )}
+        {archive.data === null && archive.error !== '' && (
           <span className={css.pill}>
             <span className={`${css.dot} ${css.dotBad}`} aria-hidden="true" />
             no answer
           </span>
-        ) : null}
+        )}
         <button
           type="button"
           className={css.close}

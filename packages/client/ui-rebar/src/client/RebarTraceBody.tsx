@@ -98,16 +98,27 @@ function FlowNode({ event, last, renderMarkdown }: {
         <div className={css.stepRow}>
           <span className={css.step}>{step}</span>
           {verdict === '' ? undefined : <span className={`${css.verdict} ${css[tone]}`}>{verdict}</span>}
-          {chips.map(([label, value], index) => (
-            <span key={index} className={css.chip}>{label === '' ? value : `${label}: ${value}`}</span>
-          ))}
         </div>
+        {chips.length === 0 ? undefined : (
+          <div className={css.chips}>
+            {chips.map(([label, value], index) => (
+              <span key={index} className={css.chip}>{label === '' ? value : `${label}: ${value}`}</span>
+            ))}
+          </div>
+        )}
         {body === '' ? undefined : (
           <div className={css.nodeBody}>{renderMarkdown(body, false)}</div>
         )}
       </div>
     </li>
   )
+}
+
+/** Presentation the model asked for, as the class it maps to. */
+function styleClass(style: unknown): string {
+  if (style === 'primary') return css.primary ?? ''
+  if (style === 'muted') return css.muted ?? ''
+  return ''
 }
 
 function Affordances({ ui, inputActions }: {
@@ -141,7 +152,7 @@ function Affordances({ ui, inputActions }: {
             <button
               key={index}
               type="button"
-              className={`${css.button} ${button.style === 'primary' ? css.primary : button.style === 'muted' ? css.muted : ''}`}
+              className={`${css.button} ${styleClass(button.style)}`}
               disabled={inputActions === undefined}
               onClick={() => { press(String(button.send)) }}
             >

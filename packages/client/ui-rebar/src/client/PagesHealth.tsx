@@ -17,6 +17,13 @@ const ENDPOINTS: ReadonlyArray<{ path: string; what: string }> = [
   { path: '/metrics', what: 'counters in plain text' },
 ]
 
+/** The word the status figure shows, or a dash while nothing has answered. */
+function statusWord(body: { ok?: boolean } | null): string {
+  if (body === null) return '-'
+  if (body.ok === false) return 'down'
+  return 'up'
+}
+
 /**
  * The model's own health report.
  * @returns the health page.
@@ -38,7 +45,7 @@ export function PagesHealth() {
       <div className={css.stats}>
         <div className={css.stat}>
           <span className={css.statValue}>
-            {body === null ? '-' : body.ok === false ? 'down' : 'up'}
+            {statusWord(body)}
           </span>
           <span className={css.statLabel}>status</span>
         </div>
@@ -77,7 +84,9 @@ export function PagesHealth() {
           <div className={css.kvKey}>requests in flight</div>
           <div className={css.kvValue}>{String(body.inflight)}</div>
         </div>
-      ) : health.busy ? (
+      ) : null}
+
+      {body === null && health.busy ? (
         <p className={css.empty}>Asking the model…</p>
       ) : null}
 

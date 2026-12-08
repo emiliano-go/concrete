@@ -37,16 +37,17 @@ export function PagesRecords({ archive }: { archive: Loaded<Archive> }) {
   }, [data, needle])
 
   const matches = sections.reduce((sum, section) => sum + section.count, 0)
+  let summary = 'Reading the archive…'
+  if (data !== null) {
+    const who = data.user === 'default' ? 'you' : data.user
+    summary = `${data.total} records kept for ${who}, across ${Object.keys(data.tools).length} tools.`
+  }
 
   return (
     <div className={css.sheet}>
       <p className={css.kicker}>the archive</p>
       <h1 className={css.h1}>Every record</h1>
-      <p className={css.lede}>
-        {data === null
-          ? 'Reading the archive…'
-          : `${data.total} records kept for ${data.user === 'default' ? 'you' : data.user}, across ${Object.keys(data.tools).length} tools.`}
-      </p>
+      <p className={css.lede}>{summary}</p>
 
       <p style={{ marginTop: 18 }}>
         <input
@@ -57,7 +58,7 @@ export function PagesRecords({ archive }: { archive: Loaded<Archive> }) {
           aria-label="Search every record"
           onChange={(event) => { setQuery(event.target.value) }}
         />
-        {needle === '' ? null : (
+        {needle !== '' && (
           <span className={css.hint} style={{ marginLeft: 10 }}>
             {matches} {matches === 1 ? 'row' : 'rows'}
           </span>

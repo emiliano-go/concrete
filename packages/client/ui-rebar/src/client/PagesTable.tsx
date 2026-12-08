@@ -140,13 +140,11 @@ export function RecordTable({ tool }: { tool: ToolData }) {
               {heads.map((field) => (
                 <td
                   key={field}
-                  className={
-                    typeof row[field] === 'number'
-                      ? `${css.td} ${css.num}`
-                      : field === name
-                        ? `${css.td} ${css.tdMain}`
-                        : css.td
-                  }
+                  className={[
+                    css.td,
+                    typeof row[field] === 'number' ? css.num : '',
+                    field === name ? css.tdMain : '',
+                  ].filter(Boolean).join(' ')}
                 >
                   <Cell field={field} value={row[field]} />
                 </td>

@@ -21,26 +21,30 @@
 
 .primary {
   background: var(--dsw-alias-state-business-primary);
-  color: var(--dsw-alias-text-on-business, #fff);
+  color: var(--dsw-alias-label-on-color);
 }
 
-.primary:hover {
-  filter: brightness(1.06);
+@media (hover: hover) {
+  .primary:hover {
+    filter: brightness(1.06);
+  }
 }
 
 .muted {
   background: transparent;
-  color: var(--dsw-alias-text-secondary, inherit);
+  color: var(--dsw-alias-label-secondary);
   opacity: 0.78;
 }
 
-.muted:hover {
-  background: color-mix(
-    in srgb,
-    var(--dsw-alias-state-business-tertiary),
-    var(--dsw-alias-state-business-primary) 6%
-  );
-  opacity: 1;
+@media (hover: hover) {
+  .muted:hover {
+    background: color-mix(
+      in srgb,
+      var(--dsw-alias-state-business-tertiary),
+      var(--dsw-alias-state-business-primary) 6%
+    );
+    opacity: 1;
+  }
 }
 
 .primary:focus-visible,

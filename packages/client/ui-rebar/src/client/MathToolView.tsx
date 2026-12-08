@@ -29,9 +29,9 @@ const GOAL_KEYS = ['statement', 'source', 'goal'] as const
 
 /** The goal as the call recorded it; empty while the arguments still stream. */
 function goalOf(block: ToolCallViewProps['block']): string {
-  const raw = 'kind' in block
-    ? block.call?.argsRaw ?? ''
-    : block.phase === 'start' ? block.argsRaw : ''
+  let raw = ''
+  if ('kind' in block) raw = block.call?.argsRaw ?? ''
+  else if (block.phase === 'start') raw = block.argsRaw
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>
     for (const key of GOAL_KEYS) {

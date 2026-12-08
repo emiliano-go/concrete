@@ -34,7 +34,7 @@
 
 .failure {
   font-size: 10.5px;
-  color: #d25454;
+  color: var(--dsw-alias-state-error-primary);
 }
 
 .prose {

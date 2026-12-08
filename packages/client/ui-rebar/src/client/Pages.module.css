@@ -1,7 +1,9 @@
 /* The page layer's whole look, on the house tokens.
    Nothing here invents a colour: every surface, border and accent is one of
    the aliases the rest of the client already uses, so the pages follow the
-   reader's theme instead of pinning a palette of their own. */
+   reader's theme instead of pinning a palette of their own. Neutral rules draw
+   at the hairline weight the client uses, and every hover lives behind a hover
+   query so a touch screen is not left with states it cannot enter. */
 
 .page {
   position: fixed;
@@ -12,14 +14,10 @@
   display: flex;
   flex-direction: column;
   background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-text-primary);
+  color: var(--dsw-alias-label-primary);
   font-size: 14px;
   animation: pageIn 150ms ease-out;
 }
-
-/* The page takes focus when it opens so Tab stays inside it; a ring around the
-   whole viewport would say nothing. */
-.page:focus { outline: none; }
 
 @keyframes pageIn {
   from { opacity: 0; transform: translateY(3px); }
@@ -35,7 +33,7 @@
   flex: none;
   height: 52px;
   padding: 0 18px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-layer-1);
 }
 
@@ -69,7 +67,7 @@
   border: none;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
   font-family: inherit;
   font-size: 13px;
   line-height: 1;
@@ -77,14 +75,9 @@
   transition: background 120ms ease, color 120ms ease;
 }
 
-.tab:hover {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-text-primary);
-}
-
 .tabOn {
-  background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2));
-  color: var(--dsw-alias-text-primary);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
   font-weight: 550;
 }
 
@@ -100,16 +93,14 @@
   align-items: center;
   gap: 6px;
   padding: 6px 11px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-text-primary);
+  color: var(--dsw-alias-label-primary);
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
 }
-
-.close:hover { background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2)); }
 
 /* ---------- the sheet every page shares ---------- */
 
@@ -133,19 +124,17 @@
   gap: 6px;
   margin-bottom: 14px;
   font-size: 12px;
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .crumbLink {
   padding: 0;
   border: none;
   background: none;
-  color: var(--dsw-alias-link, var(--dsw-alias-text-secondary));
+  color: var(--dsw-alias-link, var(--dsw-alias-label-secondary));
   font: inherit;
   cursor: pointer;
 }
-
-.crumbLink:hover { text-decoration: underline; }
 
 .kicker {
   margin: 0 0 10px;
@@ -153,7 +142,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .h1 {
@@ -170,13 +159,13 @@
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .lede {
   margin: 10px 0 0;
   max-width: 70ch;
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
   line-height: 1.62;
 }
 
@@ -191,7 +180,7 @@
 
 .stat {
   padding: 14px 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-1);
 }
@@ -210,7 +199,7 @@
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 /* ---------- the tool grid ---------- */
@@ -226,22 +215,14 @@
   flex-direction: column;
   gap: 9px;
   padding: 15px 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-layer-1);
   color: inherit;
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 130ms ease, border-color 130ms ease, box-shadow 130ms ease,
-    background 130ms ease;
-}
-
-.card:hover {
-  transform: translateY(-1px);
-  border-color: var(--dsw-alias-border-l3);
-  background: var(--dsw-alias-bg-layer-2);
-  box-shadow: var(--dsw-elevation-soft);
+  transition: border-color 130ms ease, background 130ms ease;
 }
 
 .card:focus-visible {
@@ -261,14 +242,15 @@
 .count {
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2));
-  color: var(--dsw-alias-text-secondary);
+  corner-shape: round;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .countLive {
-  background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2));
+  background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-state-success-primary);
 }
 
@@ -282,21 +264,21 @@
   padding: 2px 6px;
   border-radius: var(--dsw-radius-xs);
   background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-text-secondary);
-  font-family: var(--dsw-font-family-mono, ui-monospace, "SF Mono", monospace);
+  color: var(--dsw-alias-label-secondary);
+  font-family: var(--dsw-font-family-mono, ui-monospace, monospace);
   font-size: 10px;
 }
 
 .cardSample {
   font-size: 12px;
   line-height: 1.5;
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .cardMoney {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-text-primary);
+  color: var(--dsw-alias-label-primary);
 }
 
 /* ---------- the phrase you would say ---------- */
@@ -307,7 +289,7 @@
   gap: 12px;
   margin: 18px 0 0;
   padding: 13px 15px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-layer-1);
 }
@@ -318,48 +300,39 @@
   line-height: 1.5;
 }
 
-.quote mark {
-  background: none;
-  color: var(--dsw-alias-text-primary);
-}
-
 .hint {
   font-size: 11px;
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
   white-space: nowrap;
 }
 
 .action {
   padding: 7px 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-text-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
   font-family: inherit;
   font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.action:hover { background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2)); }
-
 .primary {
-  border-color: transparent;
-  background: var(--dsw-alias-state-business-primary);
-  color: #fff;
+  border-color: var(--dsw-alias-state-business-primary);
+  color: var(--dsw-alias-state-business-primary);
+  font-weight: 600;
 }
-
-.primary:hover { background: var(--dsw-alias-state-business-primary); filter: brightness(1.06); }
 
 /* ---------- tables ---------- */
 
 .search {
   width: min(420px, 100%);
   padding: 9px 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-text-primary);
+  color: var(--dsw-alias-label-primary);
   font-family: inherit;
   font-size: 13px;
   box-sizing: border-box;
@@ -373,7 +346,7 @@
 
 .tableWrap {
   margin-top: 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-layer-1);
   overflow: auto;
@@ -391,9 +364,9 @@
   top: 0;
   z-index: 1;
   padding: 9px 14px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -404,7 +377,7 @@
 
 .td {
   padding: 10px 14px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
   vertical-align: top;
 }
 
@@ -417,7 +390,7 @@
   text-align: right;
 }
 
-.muted { color: var(--dsw-alias-text-secondary); }
+.muted { color: var(--dsw-alias-label-secondary); }
 
 .done {
   color: var(--dsw-alias-state-success-primary);
@@ -425,7 +398,7 @@
 }
 
 .open {
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 /* ---------- states ---------- */
@@ -435,9 +408,10 @@
   text-align: center;
   font-size: 13px;
   line-height: 1.65;
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
 }
 
+/* A state-coloured border stays a real border, so it keeps the 1px weight. */
 .error {
   margin: 16px 0 0;
   padding: 12px 14px;
@@ -454,8 +428,9 @@
   gap: 5px;
   padding: 2px 8px;
   border-radius: 999px;
+  corner-shape: round;
   background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-text-secondary);
+  color: var(--dsw-alias-label-secondary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -464,6 +439,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--dsw-alias-state-success-primary);
 }
 
@@ -476,7 +452,7 @@
   grid-template-columns: minmax(140px, 200px) 1fr;
   gap: 0;
   margin-top: 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  border: 0.5px solid var(--dsw-alias-border-l1);
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-layer-1);
   overflow: hidden;
@@ -485,14 +461,14 @@
 .kvKey,
 .kvValue {
   padding: 11px 14px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
   font-size: 13px;
 }
 
-.kvKey { color: var(--dsw-alias-text-secondary); }
+.kvKey { color: var(--dsw-alias-label-secondary); }
 
 .kvValue {
-  font-family: var(--dsw-font-family-mono, ui-monospace, "SF Mono", monospace);
+  font-family: var(--dsw-font-family-mono, ui-monospace, monospace);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -509,4 +485,26 @@
   .grid { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 1fr; }
   .kvKey { border-bottom: none; padding-bottom: 0; }
+}
+
+/* ---------- pointer entry ---------- */
+
+@media (hover: hover) {
+  .tab:hover {
+    background: var(--dsw-alias-bg-layer-2);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  .close:hover { background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2)); }
+
+  .crumbLink:hover { text-decoration: underline; }
+
+  .card:hover {
+    border-color: var(--dsw-alias-border-l3);
+    background: var(--dsw-alias-bg-layer-2);
+  }
+
+  .action:hover { background: var(--dsw-alias-bg-layer-2); }
+
+  .primary:hover { background: var(--dsw-alias-bg-layer-2); }
 }
