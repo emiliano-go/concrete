@@ -11,6 +11,7 @@ import { CALENDAR_HASH, parseRoute, routeHash } from '../src/client/pagesRoute.t
 import { PagesCalendar } from '../src/client/PagesCalendar.tsx'
 import { PagesHub } from '../src/client/PagesHub.tsx'
 import { PagesNative } from '../src/client/PagesNative.tsx'
+import { PagesTracked, PagesTrackedTool } from '../src/client/PagesTracked.tsx'
 import { setSource } from '../src/client/sources.ts'
 import { title, words } from '../src/client/labels.ts'
 import { monthGrid, monthTitle, shiftMonth } from '../src/client/month.ts'
@@ -29,6 +30,7 @@ afterEach(() => {
   setSource('schedule', undefined)
   setSource('meetings', undefined)
   setSource('plugins', undefined)
+  setSource('records', undefined)
 })
 
 describe('the address book', () => {
@@ -36,6 +38,8 @@ describe('the address book', () => {
     const routes = [
       { kind: 'hub' } as const,
       { kind: 'calendar' } as const,
+      { kind: 'tracked' } as const,
+      { kind: 'tool', tool: 'expenses' } as const,
       { kind: 'native', page: 'models' } as const,
       { kind: 'native', page: 'plugins' } as const,
       { kind: 'math', name: 'math_ask' } as const,
@@ -93,7 +97,7 @@ describe('the calendar page', () => {
 describe('a native surface', () => {
   it('draws the fields the Host returned, under the name the row gives itself', async () => {
     setSource('plugins', async () => [{ name: 'ui-rebar', version: '1.0.0' }])
-    render(<PagesNative name="plugins" kicker="Plugins" heading="Plugins" lede="Bundles." />)
+    render(<PagesNative name="plugins" heading="Plugins" />)
     const [named] = await screen.findAllByText('ui-rebar')
     const card = named?.closest('article')
     expect(card?.textContent).toContain('version')
@@ -102,7 +106,7 @@ describe('a native surface', () => {
 
   it('counts what it drew', async () => {
     setSource('plugins', async () => [{ name: 'one' }, { name: 'two' }])
-    render(<PagesNative name="plugins" kicker="Plugins" heading="Plugins" lede="Bundles." />)
+    render(<PagesNative name="plugins" heading="Plugins" />)
     expect(await screen.findByText(/2 entries/)).toBeTruthy()
   })
 })
@@ -156,7 +160,7 @@ describe('pending for today', () => {
     // Settled work is gone from both lists.
     expect(screen.queryByText(/posted the form/)).toBeNull()
     // A later day is not pending, but it is what comes after today.
-    expect(screen.getByText('After today')).toBeTruthy()
+    expect(screen.getByText('Next')).toBeTruthy()
     expect(screen.getByText('renew the passport')).toBeTruthy()
     expect(screen.getByText('meeting with Ana')).toBeTruthy()
   })
@@ -170,6 +174,44 @@ describe('pending for today', () => {
     render(<PagesHub />)
     expect(await screen.findAllByText(/meeting with Ana/)).toHaveLength(1)
     expect(screen.getByText('1 item')).toBeTruthy()
+  })
+})
+
+describe('a tracked table', () => {
+  const EXPENSES = {
+    name: 'expenses',
+    fields: ['item', 'amount', 'date'],
+    actions: ['create', 'query'],
+    count: 2,
+    money: { amount: 37.5 },
+    records: [
+      { id: 'e1', item: 'lunch', amount: 12.5, date: '2026-12-08' },
+      { id: 'e2', item: 'taxi', amount: 25, date: '2026-12-07' },
+    ],
+  }
+
+  it('offers every tool with the count the organ gave', async () => {
+    setSource('records', async () => [EXPENSES])
+    render(<PagesTracked />)
+    expect(await screen.findByText('Expenses')).toBeTruthy()
+    expect(screen.getByText('2')).toBeTruthy()
+    expect(screen.getByText(/2 records across 1 tool/)).toBeTruthy()
+  })
+
+  it('draws the rows under the field names the organ spells', async () => {
+    setSource('records', async () => [EXPENSES])
+    render(<PagesTrackedTool tool="expenses" />)
+    expect(await screen.findByText('lunch')).toBeTruthy()
+    expect(screen.getByText('item')).toBeTruthy()
+    expect(screen.getByText('amount')).toBeTruthy()
+    expect(screen.getByText('taxi')).toBeTruthy()
+    expect(screen.getByText(/2 records/)).toBeTruthy()
+  })
+
+  it('says so when the organ has no such table', async () => {
+    setSource('records', async () => [])
+    render(<PagesTrackedTool tool="expenses" />)
+    expect(await screen.findByText(/Nothing stored here yet/)).toBeTruthy()
   })
 })
 

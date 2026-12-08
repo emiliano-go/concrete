@@ -7,7 +7,7 @@
  * out rather than placed on a guess.
  */
 import { useMemo, useState } from 'react'
-import { title, words } from './labels.ts'
+import { title } from './labels.ts'
 import { WEEKDAYS, monthGrid, monthTitle, shiftMonth } from './month.ts'
 import { dayText, dayWord, todayIso } from './shape.ts'
 import { useSource } from './sources.ts'
@@ -176,8 +176,9 @@ function Month({ tasks, today }: { readonly tasks: readonly Task[]; readonly tod
   return (
     <>
       <div className={css.calBar}>
-        <button type="button" className={css.calStep} onClick={() => { setMonth(shiftMonth(month, -1)) }} aria-label="Previous month">Previous</button>
         <span className={css.calTitle}>{monthTitle(month)}</span>
+        <span className={css.spacer} />
+        <button type="button" className={css.calStep} onClick={() => { setMonth(shiftMonth(month, -1)) }} aria-label="Previous month">Previous</button>
         <button type="button" className={css.calStep} onClick={() => { setMonth(today.slice(0, 7)); setChosen(today) }}>Today</button>
         <button type="button" className={css.calStep} onClick={() => { setMonth(shiftMonth(month, 1)) }} aria-label="Next month">Next</button>
       </div>
@@ -230,16 +231,11 @@ export function PagesCalendar() {
   })
   return (
     <div className={css.sheet}>
-      <p className={css.kicker}>The harness, scheduled</p>
       <h1 className={css.h1}>Calendar</h1>
-      <p className={css.lede}>
-        Every task and reminder the Host will run, on the day it next runs. None
-        of this comes from a conversation: it is the schedule the harness keeps.
+      <p className={css.hint}>
+        {entriesText(tasks.length)} from the Host. Times in your time zone.
       </p>
       {status === 'ready' ? <Month tasks={tasks} today={today} /> : <p className={css.empty}>{notice(status, reason)}</p>}
-      <p className={css.hint}>
-        {entriesText(tasks.length)} read from the Host just now. Times are shown in {words('this browser')} time zone.
-      </p>
     </div>
   )
 }

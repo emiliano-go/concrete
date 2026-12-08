@@ -22,7 +22,7 @@ import { RebarTools } from './RebarTools.tsx'
 import { RebarPages } from './RebarPages.tsx'
 import { RebarPagesChip } from './RebarPagesChip.tsx'
 import { RebarTraceBody } from './RebarTraceBody.tsx'
-import { readMeetings } from './organ.ts'
+import { readMeetings, readTools } from './organ.ts'
 import { setSource, asRows, modelRows, pluginRows, unwrap } from './sources.ts'
 import { MermaidFence } from './MermaidFence.tsx'
 
@@ -89,6 +89,10 @@ export function apply(ctx: ClientContext): void {
     setSource('meetings', () => readMeetings())
     return () => { setSource('meetings', undefined) }
   }, 'ui-rebar: the organ meetings')
+  ctx.effect(() => {
+    setSource('records', () => readTools())
+    return () => { setSource('records', undefined) }
+  }, 'ui-rebar: every tracked table')
   ctx.effect(() => ctx.remoteAccess.whenAccess('pluginManager/listBundles', function* () {
     setSource('plugins', async () => pluginRows(unwrap(await ctx.remote.pluginManager.listPlugins())))
     yield () => { setSource('plugins', undefined) }

@@ -32,7 +32,6 @@ export function PagesMath({ tool }: { tool: MathTool }) {
       </div>
 
       <h1 className={css.h1}>{words(tool.name)}</h1>
-      <p className={css.lede}>{tool.role}</p>
 
       <SayIt sample={tool.example} />
 

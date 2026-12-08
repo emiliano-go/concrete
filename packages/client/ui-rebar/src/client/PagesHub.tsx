@@ -27,31 +27,18 @@ interface Pending {
 /** A surface, and where its page lives. */
 interface Tile {
   readonly name: string
-  readonly note: string
   readonly route: RebarRoute
   readonly source: string
+  /** What the count counts, when it is not records. */
+  readonly unit?: 'tool'
 }
 
 /** The doors under the list, in the order a day is usually read. */
 const TILES: readonly Tile[] = [
-  {
-    name: 'Calendar',
-    note: 'Every task and reminder the Host will run, on the day it runs.',
-    source: 'schedule',
-    route: { kind: 'calendar' },
-  },
-  {
-    name: 'Models',
-    note: 'The providers and models this app can reach, as it lists them.',
-    source: 'models',
-    route: { kind: 'native', page: 'models' },
-  },
-  {
-    name: 'Plugins',
-    note: 'The bundles loaded into this app and what each one is doing.',
-    source: 'plugins',
-    route: { kind: 'native', page: 'plugins' },
-  },
+  { name: 'Tracked', source: 'records', unit: 'tool', route: { kind: 'tracked' } },
+  { name: 'Calendar', source: 'schedule', route: { kind: 'calendar' } },
+  { name: 'Models', source: 'models', route: { kind: 'native', page: 'models' } },
+  { name: 'Plugins', source: 'plugins', route: { kind: 'native', page: 'plugins' } },
 ]
 
 /** States the Host has already finished with, so they are not pending. */
@@ -291,10 +278,12 @@ function upcoming(
  * @param count - how many rows it has.
  * @returns the badge text.
  */
-function countOf(status: string, count: number): string {
-  if (status === 'ready') return count === 1 ? '1 entry' : `${count} entries`
+function countOf(status: string, count: number, unit?: 'tool'): string {
   if (status === 'error') return 'no answer'
-  return 'reading'
+  if (status !== 'ready') return 'reading'
+  const one = unit === 'tool' ? '1 tool' : '1 entry'
+  const many = unit === 'tool' ? `${count} tools` : `${count} entries`
+  return count === 1 ? one : many
 }
 
 /**
@@ -381,9 +370,8 @@ function Tile({ tile }: { readonly tile: Tile }) {
     <button type="button" className={css.door} onClick={() => { openPage(tile.route) }}>
       <span className={css.doorText}>
         <span className={css.doorName}>{tile.name}</span>
-        <span className={css.doorNote}>{tile.note}</span>
       </span>
-      <span className={css.doorCount}>{countOf(status, rows.length)}</span>
+      <span className={css.doorCount}>{countOf(status, rows.length, tile.unit)}</span>
       <span className={css.doorArrow} aria-hidden="true">
         <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
           <path
@@ -415,13 +403,11 @@ export function PagesHub() {
   const trouble = troubleOf([schedule, meetings])
   return (
     <div className={css.sheet}>
-      <p className={css.kicker}>{today.phrase}</p>
-      <h1 className={css.h1}>Today</h1>
-      <p className={css.lede}>Everything the Host will run today, and where the rest lives.</p>
+      <h1 className={css.h1}>{today.phrase}</h1>
 
       <section className={css.block}>
         <div className={css.blockHead}>
-          <h2 className={css.h2}>Pending for today</h2>
+          <h2 className={css.h2}>Pending</h2>
           <span className={css.blockCount}>{markOf(items.length)}</span>
         </div>
         <div className={css.panel}>
@@ -433,7 +419,7 @@ export function PagesHub() {
       {next.length === 0 ? null : (
         <section className={css.block}>
           <div className={css.blockHead}>
-            <h2 className={css.h2}>After today</h2>
+            <h2 className={css.h2}>Next</h2>
           </div>
           <div className={css.panel}>
             <ul className={css.rows}>
@@ -451,7 +437,7 @@ export function PagesHub() {
 
       <section className={css.block}>
         <div className={css.blockHead}>
-          <h2 className={css.h2}>Where everything lives</h2>
+          <h2 className={css.h2}>Everything else</h2>
         </div>
         <div className={css.panel}>
           {TILES.map((tile) => (
@@ -473,7 +459,7 @@ export function PagesHub() {
         </div>
       </section>
 
-      <p className={css.note}>Read only. Nothing on these pages changes the Host.</p>
+      <p className={css.note}>Read only.</p>
     </div>
   )
 }

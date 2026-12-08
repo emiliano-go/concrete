@@ -120,7 +120,7 @@
   width: 100%;
   max-width: 880px;
   margin: 0 auto;
-  padding: 30px 24px 80px;
+  padding: 28px 24px 80px;
   box-sizing: border-box;
 }
 
@@ -142,15 +142,6 @@
   cursor: pointer;
 }
 
-.kicker {
-  margin: 0 0 10px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--dsw-alias-label-secondary);
-}
-
 .h1 {
   margin: 0;
   font-size: 28px;
@@ -159,20 +150,13 @@
   letter-spacing: -0.01em;
 }
 
+/* A section label names what is under it and steps back: sentence case, one
+   step above the row text, no tracking. */
 .h2 {
-  margin: 32px 0 12px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  margin: 24px 0 10px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--dsw-alias-label-secondary);
-}
-
-.lede {
-  margin: 10px 0 0;
-  max-width: 70ch;
-  color: var(--dsw-alias-label-secondary);
-  line-height: 1.62;
 }
 
 /* ---------- figures ---------- */
@@ -245,21 +229,6 @@
 }
 
 .cardName { font-size: 15px; font-weight: 600; }
-
-.count {
-  padding: 2px 7px;
-  border-radius: 999px;
-  corner-shape: round;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.countLive {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-}
 
 .cardFields {
   display: flex;
@@ -398,14 +367,12 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 9px 14px;
+  padding: 8px 14px;
   border-bottom: 0.5px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
   text-align: left;
   white-space: nowrap;
 }
@@ -425,6 +392,13 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* A column holding one short value takes only the width it needs, so the column
+   that names the row keeps the room. */
+.tight {
+  width: 1%;
+  white-space: nowrap;
 }
 
 .muted { color: var(--dsw-alias-label-secondary); }
@@ -486,7 +460,7 @@
 
 .kv {
   display: grid;
-  grid-template-columns: minmax(140px, 200px) 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 0;
   margin-top: 10px;
   border: 0.5px solid var(--dsw-alias-border-l1);
@@ -731,12 +705,18 @@
   font-size: 12px;
   line-height: 1.2;
   padding: 4px 10px;
-  corner-shape: round;
-  border-radius: 999px;
+  border-radius: var(--dsw-radius-sm);
   border: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
   cursor: pointer;
+}
+
+.calTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
 }
 
 @media (hover: hover) {
@@ -752,12 +732,15 @@
   gap: 4px;
 }
 
+/* The weekday strip sits in the same seven columns as the grid under it, so a
+   weekday and its dates read as one column from the top to the bottom. */
 .calHead {
-  padding: 0 0 4px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0 0 6px;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--dsw-alias-label-tertiary);
   text-align: center;
 }
@@ -831,7 +814,7 @@
    rhythm the page uses, so the page stays airy without inventing a new number
    for every section. */
 .block {
-  margin-top: 30px;
+  margin-top: 28px;
 }
 
 .blockHead {
@@ -839,7 +822,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .blockHead .h2 {
@@ -878,7 +861,7 @@
   align-items: baseline;
   gap: 0 12px;
   min-height: 44px;
-  padding: 11px 14px;
+  padding: 10px 14px;
   box-sizing: border-box;
 }
 
@@ -905,16 +888,16 @@
   white-space: nowrap;
 }
 
-/* A door is a whole row that goes somewhere: its name, its purpose under it,
-   its count at the right edge, and nothing else. Three doors in one panel read
-   as one place rather than three competing cards. */
+/* A door is a whole row that goes somewhere: its name, its count at the right
+   edge, and nothing else. Doors in one panel read as one place rather than as
+   competing cards. */
 .door {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 12px;
   align-items: center;
   gap: 0 14px;
   width: 100%;
-  min-height: 58px;
+  min-height: 44px;
   padding: 10px 14px;
   box-sizing: border-box;
   border: none;
@@ -941,12 +924,6 @@
   font-size: 13.5px;
   font-weight: 550;
   color: var(--dsw-alias-label-primary);
-}
-
-.doorNote {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--dsw-alias-label-tertiary);
 }
 
 .doorCount {
@@ -1034,13 +1011,6 @@
   }
 }
 
-.headRow {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .note {
   margin: 10px 0 0;
   font-size: 12px;
@@ -1054,9 +1024,6 @@
   gap: 14px;
   flex-wrap: wrap;
   margin-top: 24px;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--dsw-alias-label-tertiary);
 }
 

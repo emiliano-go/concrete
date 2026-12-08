@@ -65,12 +65,10 @@ function Cards({ rows }: { rows: readonly unknown[] }) {
         <article key={index} className={css.card}>
           <span className={css.cardName}>{nameOf(row, index)}</span>
           <div className={css.kv}>
-            {fieldsOf(row).map(([key, value]) => (
-              <div key={key} className={css.kvKey}>
-                {key}
-                <span className={css.kvValue}>{value}</span>
-              </div>
-            ))}
+            {fieldsOf(row).flatMap(([key, value]) => [
+              <div key={`${key}-name`} className={css.kvKey}>{key}</div>,
+              <div key={`${key}-value`} className={css.kvValue}>{value}</div>,
+            ])}
           </div>
         </article>
       ))}
@@ -85,10 +83,10 @@ function Cards({ rows }: { rows: readonly unknown[] }) {
  * @returns the sentence to show.
  */
 function notice(status: string, reason: string): string {
-  if (status === 'waiting') return 'The Host has not offered this surface to the page yet.'
-  if (status === 'loading') return 'Reading the Host.'
+  if (status === 'waiting') return 'The Host has not offered this yet.'
+  if (status === 'loading') return 'Reading.'
   if (status === 'error') return `The Host would not answer (${reason}).`
-  return 'The Host holds nothing here yet.'
+  return 'Nothing here yet.'
 }
 
 function body(status: string, reason: string, rows: readonly unknown[]): ReactNode {
@@ -100,23 +98,17 @@ function body(status: string, reason: string, rows: readonly unknown[]): ReactNo
 /** One native surface as a page. */
 export function PagesNative({
   name,
-  kicker,
   heading,
-  lede,
 }: {
   readonly name: string
-  readonly kicker: string
   readonly heading: string
-  readonly lede: string
 }) {
   const { rows, status, reason } = useSource(name)
   return (
     <div className={css.sheet}>
-      <p className={css.kicker}>{kicker}</p>
       <h1 className={css.h1}>{heading}</h1>
-      <p className={css.lede}>{lede}</p>
       <p className={css.hint}>
-        {rows.length === 1 ? '1 entry' : `${rows.length} entries`}, read from the Host just now.
+        {rows.length === 1 ? '1 entry' : `${rows.length} entries`}, from the Host.
       </p>
       {body(status, reason, rows)}
     </div>

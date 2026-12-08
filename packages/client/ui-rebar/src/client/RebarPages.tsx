@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { closePage, openOverviewOnBoot, openPage, useRebarRoute, type NativePage, type RebarRoute } from './pagesRoute.ts'
 import { PagesHub } from './PagesHub.tsx'
+import { PagesTracked, PagesTrackedTool } from './PagesTracked.tsx'
 import { PagesCalendar } from './PagesCalendar.tsx'
 import { PagesNative } from './PagesNative.tsx'
 import { PagesMath } from './PagesMath.tsx'
@@ -19,24 +20,10 @@ import css from './Pages.module.css'
 /** A tab's classes, with the active one marked. */
 const tabClass = (on: boolean) => (on ? `${css.tab} ${css.tabOn}` : css.tab)
 
-/** How each native surface introduces itself. */
-interface NativeCopy {
-  readonly kicker: string
-  readonly heading: string
-  readonly lede: string
-}
-
-const NATIVE_COPY: Record<NativePage, NativeCopy> = {
-  models: {
-    kicker: 'What the Host can think with',
-    heading: 'Models',
-    lede: 'The providers and models this app can reach, exactly as the Host lists them.',
-  },
-  plugins: {
-    kicker: 'What this app is made of',
-    heading: 'Plugins',
-    lede: 'The bundles loaded into this app, each with the state the Host reports for it.',
-  },
+/** What each Host surface is called. The page says nothing else about it. */
+const NATIVE_HEADINGS: Record<NativePage, string> = {
+  models: 'Models',
+  plugins: 'Plugins',
 }
 
 /**
@@ -71,9 +58,8 @@ function MathPage({ name }: { readonly name: string }) {
   if (tool !== null) return <PagesMath tool={tool} />
   return (
     <div className={css.sheet}>
-      <p className={css.kicker}>Not a page</p>
       <h1 className={css.h1}>No tool called {name}</h1>
-      <p className={css.lede}>The overview lists the tools this build ships.</p>
+      <p className={css.hint}>The overview lists the ones this build ships.</p>
     </div>
   )
 }
@@ -124,6 +110,13 @@ function Layer({ route }: { route: RebarRoute }) {
           </button>
           <button
             type="button"
+            className={tabClass(route.kind === 'tracked' || route.kind === 'tool')}
+            onClick={() => { openPage({ kind: 'tracked' }) }}
+          >
+            Tracked
+          </button>
+          <button
+            type="button"
             className={tabClass(route.kind === 'calendar')}
             onClick={() => { openPage({ kind: 'calendar' }) }}
           >
@@ -158,24 +151,22 @@ function Layer({ route }: { route: RebarRoute }) {
       <div className={css.body} ref={body}>
         {route.kind === 'hub' ? <PagesHub /> : null}
         {route.kind === 'calendar' ? <PagesCalendar /> : null}
+        {route.kind === 'tracked' ? <PagesTracked /> : null}
+        {route.kind === 'tool' ? <PagesTrackedTool tool={route.tool} /> : null}
         {route.kind === 'native' ? (
           <PagesNative
             name={route.page}
-            kicker={NATIVE_COPY[route.page].kicker}
-            heading={NATIVE_COPY[route.page].heading}
-            lede={NATIVE_COPY[route.page].lede}
+            heading={NATIVE_HEADINGS[route.page]}
           />
         ) : null}
         {route.kind === 'math' ? <MathPage name={route.name} /> : null}
         {route.kind === 'missing' ? (
           <div className={css.sheet}>
-            <p className={css.kicker}>Not a page</p>
-            <h1 className={css.h1}>There is nothing at that address</h1>
-            <p className={css.lede}>
-              The link points at <code>{route.path}</code>, which is not one of
-              these pages. The overview lists everything that is.
+            <h1 className={css.h1}>Nothing at this address</h1>
+            <p className={css.hint}>
+              <code>{route.path}</code> is not one of these pages.
             </p>
-            <p style={{ marginTop: 18 }}>
+            <p style={{ marginTop: 16 }}>
               <button
                 type="button"
                 className={`${css.action} ${css.primary}`}

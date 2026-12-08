@@ -21,12 +21,17 @@ export type NativePage = (typeof NATIVE_PAGES)[number]
 export type RebarRoute =
   | { readonly kind: 'hub' }
   | { readonly kind: 'calendar' }
+  | { readonly kind: 'tracked' }
+  | { readonly kind: 'tool'; readonly tool: string }
   | { readonly kind: 'native'; readonly page: NativePage }
   | { readonly kind: 'math'; readonly name: string }
   | { readonly kind: 'missing'; readonly path: string }
 
 /** Prefix every rebar page shares. */
 export const REBAR_PREFIX = '/rebar'
+
+/** The segment that holds the organ's tracked tables, and one table per tool. */
+export const TRACKED_SEGMENT = 'tracked'
 
 /** Fired when a page closes without a navigation, so listeners re-read. */
 const ROUTE_EVENT = 'rebar:route'
@@ -54,9 +59,13 @@ export function parseRoute(hash: string): RebarRoute | null {
   if (parts.length === 2 && parts[0] === 'math') {
     return { kind: 'math', name: decodeURIComponent(parts[1] ?? '') }
   }
+  if (parts.length === 2 && parts[0] === TRACKED_SEGMENT) {
+    return { kind: 'tool', tool: decodeURIComponent(parts[1] ?? '') }
+  }
   if (parts.length !== 1) return { kind: 'missing', path }
   const only = parts[0] ?? ''
   if (only === 'calendar') return { kind: 'calendar' }
+  if (only === TRACKED_SEGMENT) return { kind: 'tracked' }
   if (isNativePage(only)) return { kind: 'native', page: only }
   return { kind: 'missing', path }
 }
@@ -70,6 +79,8 @@ export function routeHash(route: RebarRoute): string {
   switch (route.kind) {
     case 'hub': return `#${REBAR_PREFIX}`
     case 'calendar': return `#${REBAR_PREFIX}/calendar`
+    case 'tracked': return `#${REBAR_PREFIX}/${TRACKED_SEGMENT}`
+    case 'tool': return `#${REBAR_PREFIX}/${TRACKED_SEGMENT}/${encodeURIComponent(route.tool)}`
     case 'native': return `#${REBAR_PREFIX}/${route.page}`
     case 'math': return `#${REBAR_PREFIX}/math/${encodeURIComponent(route.name)}`
     case 'missing': return `#${route.path}`
@@ -81,6 +92,9 @@ export const HUB_HASH = routeHash({ kind: 'hub' })
 
 /** The Host calendar. */
 export const CALENDAR_HASH = routeHash({ kind: 'calendar' })
+
+/** Every tracked table, as an index. */
+export const TRACKED_HASH = routeHash({ kind: 'tracked' })
 
 /**
  * Land on the overview when the address names no page.
