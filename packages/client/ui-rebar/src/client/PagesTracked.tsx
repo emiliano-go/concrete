@@ -8,6 +8,7 @@
  * nothing.
  */
 import { useMemo } from 'react'
+import { toolName } from './labels.ts'
 import { SayIt } from './SayIt.tsx'
 import { useSource } from './sources.ts'
 import { TOOL_GROUPS, type RebarTool } from './tools.ts'
@@ -35,17 +36,6 @@ function text(value: unknown): string {
   if (typeof value === 'string') return value
   if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value)
   return ''
-}
-
-/**
- * A tool name as a page title.
- * @param name - the registry name, such as `crm`.
- * @returns the same word, capitalised, with the one acronym spelled right.
- */
-function titleOf(name: string): string {
-  if (name === 'crm') return 'CRM'
-  if (name === '') return 'Tool'
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`
 }
 
 /**
@@ -167,7 +157,7 @@ function ToolRow({ tool, stored }: { readonly tool: RebarTool; readonly stored: 
       onClick={() => { openPage({ kind: 'tool', tool: tool.name }) }}
     >
       <span className={css.doorText}>
-        <span className={css.doorName}>{titleOf(tool.name)}</span>
+        <span className={css.doorName}>{toolName(tool.name)}</span>
       </span>
       <span className={css.doorCount}>{stored === undefined ? '' : String(stored.count)}</span>
       <span className={css.doorArrow} aria-hidden="true">
@@ -287,14 +277,14 @@ export function PagesTrackedTool({ tool }: { readonly tool: string }) {
         Tracked
       </button>
       <span aria-hidden="true">/</span>
-      <span>{titleOf(tool)}</span>
+      <span>{toolName(tool)}</span>
     </div>
   )
   if (stored === undefined) {
     return (
       <div className={css.sheet}>
         {crumb}
-        <h1 className={css.h1}>{titleOf(tool)}</h1>
+        <h1 className={css.h1}>{toolName(tool)}</h1>
         <p className={css.empty}>{notice(records.status, records.reason)}</p>
       </div>
     )
@@ -302,7 +292,7 @@ export function PagesTrackedTool({ tool }: { readonly tool: string }) {
   return (
     <div className={css.sheet}>
       {crumb}
-      <h1 className={css.h1}>{titleOf(tool)}</h1>
+      <h1 className={css.h1}>{toolName(tool)}</h1>
       <p className={css.hint}>{summaryOf(stored)}</p>
       {meta === undefined ? null : <SayIt sample={meta.sample} />}
       {stored.records.length === 0

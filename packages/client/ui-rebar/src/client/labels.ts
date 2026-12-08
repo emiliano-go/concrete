@@ -48,3 +48,18 @@ export function titleCase(text: string): string {
     })
     .join(' ')
 }
+
+/** Names that are spelled in capitals rather than merely capitalised. */
+const ACRONYMS = ['crm']
+
+/**
+ * A tool's name as a heading. The store keeps `expenses`; a page or a list
+ * shows Expenses, because a heading is not a key.
+ * @param name - the registry name, such as `crm`.
+ * @returns the same word, capitalised, with acronyms spelled out in capitals.
+ */
+export function toolName(name: string): string {
+  if (name === '') return 'Tool'
+  if (ACRONYMS.includes(name)) return name.toUpperCase()
+  return title(name)
+}

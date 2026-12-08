@@ -9,6 +9,11 @@
  * Picking a row fills the editor and stops there. It does not submit: a menu
  * that writes a shopping item into someone's list because they were browsing is
  * a menu nobody opens twice.
+ *
+ * Rebar is language first, so this is opt-in. The composer draws the chip only
+ * after someone turns it on from the page layer; a request typed plainly needs
+ * it no more than it needs a form, and the whole toolset is already listed
+ * under Pages.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -17,6 +22,8 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 // The panel is a menu, so it wears the shared material every other menu wears.
 import { MenuSurface } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { toolName } from './labels.ts'
+import { TOOL_PICKER, usePref } from './prefs.ts'
 import { TOOL_COUNT, TOOL_GROUPS } from './tools.ts'
 import css from './RebarTools.module.css'
 
@@ -29,6 +36,8 @@ export type RebarToolsProps = PropsRuntime<'conversation.input.left'>
  * @returns the tools chip and its panel.
  */
 export function RebarTools({ inputActions }: RebarToolsProps) {
+  // Off unless this browser has asked for it, which is the default everywhere.
+  const [shown] = usePref(TOOL_PICKER, false)
   const [open, setOpen] = useState(false)
   const [spot, setSpot] = useState<{ left: number; bottom: number } | null>(null)
   const box = useRef<HTMLDivElement | null>(null)
@@ -69,6 +78,10 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
     inputActions.setDraft(sample)
   }, [inputActions])
 
+  // Opt-in: with the picker off there is nothing to draw, and every shipped tool
+  // is still one click away under Pages.
+  if (!shown) return null
+
   return (
     <div className={css.wrap} ref={box}>
       <button
@@ -102,10 +115,10 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
                     type="button"
                     role="menuitem"
                     className={css.row}
-                    title={`${tool.name} keeps ${tool.fields.join(', ')}`}
+                    title={`${toolName(tool.name)} keeps ${tool.fields.join(', ')}`}
                     onClick={() => { pick(tool.sample) }}
                   >
-                    <span className={css.name}>{tool.name}</span>
+                    <span className={css.name}>{toolName(tool.name)}</span>
                     <span className={css.sample}>{tool.sample}</span>
                   </button>
                 ))}

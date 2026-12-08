@@ -12,6 +12,7 @@ import { words } from './labels.ts'
 import { MATH_GROUP_TITLE, MATH_TOOLS } from './mathTools.ts'
 import { sendDraft } from './pagesBridge.ts'
 import { closePage, openPage, type RebarRoute } from './pagesRoute.ts'
+import { TOOL_PICKER, usePref } from './prefs.ts'
 import { useSource, type SourceState } from './sources.ts'
 import css from './Pages.module.css'
 
@@ -390,6 +391,7 @@ function Tile({ tile }: { readonly tile: Tile }) {
 /** The overview page. */
 export function PagesHub() {
   const today = readToday()
+  const [picker, setPicker] = usePref(TOOL_PICKER, false)
   const schedule = useSource('schedule')
   const meetings = useSource('meetings')
   const items = useMemo(
@@ -459,7 +461,35 @@ export function PagesHub() {
         </div>
       </section>
 
-      <p className={css.note}>Read only.</p>
+      {/* The one switch on a read-only layer: it changes what this browser
+          draws, never what the organ keeps. */}
+      <section className={css.block}>
+        <div className={css.blockHead}>
+          <h2 className={css.h2}>Composer</h2>
+        </div>
+        <div className={css.panel}>
+          <div className={css.pref}>
+            <span className={css.prefName}>Tool picker</span>
+            <span className={css.prefSay}>
+              {picker
+                ? 'On. The composer offers a list of shipped phrases.'
+                : 'Off. Type what you want and the model routes it.'}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={picker}
+              aria-label="Tool picker in the composer"
+              className={picker ? `${css.switch} ${css.switchOn}` : css.switch}
+              onClick={() => { setPicker(!picker) }}
+            >
+              <span className={css.switchDot} aria-hidden />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <p className={css.note}>Read only. The switch only changes what this browser draws.</p>
     </div>
   )
 }
