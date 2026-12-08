@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { closePage, openPage, useRebarRoute, type NativePage, type RebarRoute } from './pagesRoute.ts'
+import { closePage, openOverviewOnBoot, openPage, useRebarRoute, type NativePage, type RebarRoute } from './pagesRoute.ts'
 import { PagesHub } from './PagesHub.tsx'
 import { PagesCalendar } from './PagesCalendar.tsx'
 import { PagesNative } from './PagesNative.tsx'
@@ -49,6 +49,14 @@ const NATIVE_COPY: Record<NativePage, NativeCopy> = {
  */
 export function RebarPages() {
   const route = useRebarRoute()
+
+  // The app opens on the overview, so a load or a reload shows what is on today
+  // before the transcript. Closing the layer leaves the reader in the chat until
+  // the next load, which is the point of a landing page.
+  useEffect(() => {
+    openOverviewOnBoot()
+  }, [])
+
   if (route === null) return null
   return createPortal(<Layer route={route} />, document.body)
 }

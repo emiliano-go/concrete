@@ -83,6 +83,19 @@ export const HUB_HASH = routeHash({ kind: 'hub' })
 export const CALENDAR_HASH = routeHash({ kind: 'calendar' })
 
 /**
+ * Land on the overview when the address names no page.
+ *
+ * The app opens on the dashboard rather than the transcript, so a load or a
+ * reload shows what is on today before the conversation. An address that
+ * already names a page is left exactly as it is.
+ */
+export function openOverviewOnBoot(): void {
+  if (parseRoute(window.location.hash) !== null) return
+  history.replaceState(null, '', `${window.location.pathname}${window.location.search}${HUB_HASH}`)
+  window.dispatchEvent(new Event(ROUTE_EVENT))
+}
+
+/**
  * Go to a page, leaving the previous one in history so back returns to it.
  * @param route - the page to open.
  */

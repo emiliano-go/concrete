@@ -27,6 +27,7 @@ const TASK = {
 afterEach(() => {
   cleanup()
   setSource('schedule', undefined)
+  setSource('meetings', undefined)
   setSource('plugins', undefined)
 })
 
@@ -115,6 +116,55 @@ describe('the overview', () => {
     expect(screen.getByText('Models')).toBeTruthy()
     expect(screen.getByText('Plugins')).toBeTruthy()
     expect(screen.getByText('Math Ask')).toBeTruthy()
+  })
+})
+
+describe('pending for today', () => {
+  const now = new Date()
+  const pad = (value: number) => (value < 10 ? `0${value}` : String(value))
+  const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+
+  it('puts a meeting and an open reminder in the order they happen', async () => {
+    setSource('schedule', async () => [
+      { id: 'a', title: 'send the form', kind: 'at', status: 'active', scheduledAt: `${day}T18:00:00` },
+      { id: 'b', title: 'posted the form', kind: 'at', status: 'completed', scheduledAt: `${day}T09:00:00` },
+      { id: 'c', title: 'renew the passport', kind: 'at', status: 'active', scheduledAt: '2030-01-01T09:00:00' },
+    ])
+    setSource('meetings', async () => [
+      { id: 'm', title: 'meeting with Ana', date: day, time: '14:00', who: 'ana' },
+    ])
+    render(<PagesHub />)
+    const meeting = await screen.findByText(/meeting with Ana/)
+    const reminder = screen.getByText(/send the form/)
+    expect(screen.getByText('2 pending')).toBeTruthy()
+    // The meeting is at 14:00 and the reminder at 18:00, so the meeting is first.
+    expect(meeting.compareDocumentPosition(reminder) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('leaves out what has settled and what belongs to another day', async () => {
+    setSource('schedule', async () => [
+      { id: 'b', title: 'posted the form', kind: 'at', status: 'completed', scheduledAt: `${day}T09:00:00` },
+      { id: 'c', title: 'renew the passport', kind: 'at', status: 'active', scheduledAt: '2030-01-01T09:00:00' },
+    ])
+    setSource('meetings', async () => [
+      { id: 'm', title: 'meeting with Ana', date: '2030-01-01', time: '14:00' },
+    ])
+    render(<PagesHub />)
+    expect(await screen.findByText('Nothing is pending today.')).toBeTruthy()
+    expect(screen.getByText('clear')).toBeTruthy()
+    expect(screen.queryByText(/posted the form/)).toBeNull()
+    expect(screen.queryByText(/renew the passport/)).toBeNull()
+  })
+
+  it('shows the same meeting once when the organ stored it twice', async () => {
+    setSource('schedule', async () => [])
+    setSource('meetings', async () => [
+      { id: 'm1', title: 'meeting with Ana', date: day, time: '14:00', who: 'ana' },
+      { id: 'm2', title: 'meeting with Ana', date: day, time: '14:00', who: 'ana' },
+    ])
+    render(<PagesHub />)
+    expect(await screen.findAllByText(/meeting with Ana/)).toHaveLength(1)
+    expect(screen.getByText('1 pending')).toBeTruthy()
   })
 })
 
