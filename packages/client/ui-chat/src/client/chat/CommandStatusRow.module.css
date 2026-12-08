@@ -7,8 +7,16 @@
   flex-shrink: 0;
 }
 
-.title {
-  font-weight: 400;
+/* The process header names a block of activity rather than a thing, so it reads
+   as a microlabel: small tracked capitals, one step brighter than the duration
+   beside it. Two classes so it wins over the shared primitive's .title whatever
+   order the bundles land in. */
+.root .title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-secondary);
 }
 
 .separator {
@@ -28,6 +36,7 @@
   line-height: calc(24px + var(--dsh-content-font-delta, 0px));
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .summary[data-error],

@@ -19,8 +19,12 @@
   font-weight: 500;
 }
 
+/* A tool call is an identity plus its arguments, and both sat at the same weight,
+   so the line read as one long run. The name carries the weight; the summary
+   stays regular and inherits the row's muted color. Only the weight changes
+   here: the error and stopped summaries own their own color rules. */
 .title {
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .sep {
