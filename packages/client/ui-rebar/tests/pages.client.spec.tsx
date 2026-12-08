@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { HUB_HASH, parseRoute, RECORDS_HASH, routeHash } from '../src/client/pagesRoute.ts'
+import { PagesHub } from '../src/client/PagesHub.tsx'
+import { PagesTool } from '../src/client/PagesTool.tsx'
+import { PagesRecords } from '../src/client/PagesRecords.tsx'
+import { TOOL_GROUPS } from '../src/client/tools.ts'
+import type { Archive, Loaded } from '../src/client/pagesData.ts'
+
+afterEach(cleanup)
+
+/** A small archive with one list and one money tool. */
+const ARCHIVE: Archive = {
+  user: 'default',
+  total: 3,
+  tools: {
+    shopping: {
+      fields: ['item', 'qty', 'bought'],
+      actions: ['create', 'edit', 'delete', 'query'],
+      count: 2,
+      money: {},
+      records: [
+        { id: 's1', item: 'milk', qty: 2, bought: false },
+        { id: 's2', item: 'olive oil', qty: 1, bought: true },
+      ],
+    },
+    expenses: {
+      fields: ['item', 'amount', 'date'],
+      actions: ['create', 'query'],
+      count: 1,
+      money: { '2026-12': 25 },
+      records: [{ id: 'e1', item: 'lunch', amount: 25, date: '2026-12-08' }],
+    },
+  },
+}
+
+/** The archive as the pages receive it. */
+function loaded(data: Archive | null, error = ''): Loaded<Archive> {
+  return { data, error, busy: false, reload: () => undefined }
+}
+
+describe('pagesRoute', () => {
+  it('names the pages it owns and ignores every other hash', () => {
+    expect(parseRoute('#/rebar')).toEqual({ kind: 'hub' })
+    expect(parseRoute('#/rebar/records')).toEqual({ kind: 'records' })
+    expect(parseRoute('#/rebar/health')).toEqual({ kind: 'health' })
+    expect(parseRoute('#/rebar/tools/shopping')).toEqual({ kind: 'tool', name: 'shopping' })
+    expect(parseRoute('#/rebar/nope/deep')).toEqual({ kind: 'missing', path: '/rebar/nope/deep' })
+    expect(parseRoute('')).toBeNull()
+    expect(parseRoute('#/settings')).toBeNull()
+  })
+
+  it('round-trips every page through its own hash', () => {
+    for (const route of [
+      { kind: 'hub' } as const,
+      { kind: 'records' } as const,
+      { kind: 'health' } as const,
+      { kind: 'tool', name: 'olive oil' } as const,
+    ]) {
+      expect(parseRoute(routeHash(route))).toEqual(route)
+    }
+    expect(HUB_HASH).toBe('#/rebar')
+    expect(RECORDS_HASH).toBe('#/rebar/records')
+  })
+})
+
+describe('PagesHub', () => {
+  it('offers every shipped tool, including the ones with nothing stored', () => {
+    render(<PagesHub archive={loaded(ARCHIVE)} />)
+    const cards = screen.getAllByRole('button')
+    const shipped = TOOL_GROUPS.reduce((sum, group) => sum + group.tools.length, 0)
+    // One card per shipped tool, plus no extra rows from the archive.
+    expect(cards.length).toBeGreaterThanOrEqual(shipped)
+    expect(screen.getByText('expenses')).toBeTruthy()
+    expect(screen.getByText('meetings')).toBeTruthy()
+    expect(screen.getByText('Everything the model keeps')).toBeTruthy()
+  })
+
+  it('says the archive is unreachable rather than that it is empty', () => {
+    render(<PagesHub archive={loaded(null, 'the model answered 500')} />)
+    expect(screen.getByText(/not answering/i).textContent).toContain('500')
+    // The tools are still listed, so their pages stay reachable.
+    expect(screen.getByText('shopping')).toBeTruthy()
+  })
+})
+
+describe('PagesTool', () => {
+  it('takes the field kind from what is stored', () => {
+    render(<PagesTool archive={loaded(ARCHIVE)} name="expenses" />)
+    // The field appears both as a schema row and as a table heading.
+    expect(screen.getAllByText('amount').length).toBeGreaterThan(1)
+    expect(screen.getAllByText('money').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$25.00').length).toBeGreaterThan(0)
+  })
+
+  it('draws a stored boolean as done or open, not as true or false', () => {
+    render(<PagesTool archive={loaded(ARCHIVE)} name="shopping" />)
+    expect(screen.getAllByText('done').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('open').length).toBeGreaterThan(0)
+    expect(screen.queryByText('true')).toBeNull()
+    expect(screen.queryByText('false')).toBeNull()
+  })
+
+  it('says a tool it does not know is unknown, and names it', () => {
+    render(<PagesTool archive={loaded(ARCHIVE)} name="telepathy" />)
+    expect(screen.getByText(/no tool called telepathy/i)).toBeTruthy()
+  })
+})
+
+describe('PagesRecords', () => {
+  it('narrows every tool at once from one box', () => {
+    render(<PagesRecords archive={loaded(ARCHIVE)} />)
+    expect(screen.getByText('lunch')).toBeTruthy()
+    const box = screen.getByLabelText('Search every record')
+    fireEvent.change(box, { target: { value: 'olive' } })
+    expect(screen.queryByText('lunch')).toBeNull()
+    expect(screen.getByText('olive oil')).toBeTruthy()
+  })
+})

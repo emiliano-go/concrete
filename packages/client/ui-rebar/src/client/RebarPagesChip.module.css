@@ -1,0 +1,36 @@
+/* The pages chip borrows the composer chip's shape so the row reads as one
+   instrument, then marks itself with the same accent the pages use. */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.chip:hover {
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-text-primary);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--dsw-alias-brand-primary, var(--dsw-alias-state-business-primary));
+  opacity: 0.8;
+}

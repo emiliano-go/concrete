@@ -1,0 +1,106 @@
+/**
+ * What the model says about itself, on its own page.
+ *
+ * The chat surface cannot show this without a turn: the reader would be asking
+ * the model to describe its own plumbing, which costs a model call and a
+ * paragraph. Here it is one request to the health endpoint, drawn as it is.
+ */
+import { bytes, duration, useHealth } from './pagesData.ts'
+import css from './Pages.module.css'
+
+/** The read endpoints the pages use, said plainly. */
+const ENDPOINTS: ReadonlyArray<{ path: string; what: string }> = [
+  { path: '/healthz', what: 'liveness, uptime, memory and in-flight work' },
+  { path: '/v1/rebar/records', what: 'every record, grouped by tool' },
+  { path: '/v1/models', what: 'the model name this build answers as' },
+  { path: '/v1/chat/completions', what: 'a turn, in the OpenAI shape' },
+  { path: '/metrics', what: 'counters in plain text' },
+]
+
+/**
+ * The model's own health report.
+ * @returns the health page.
+ */
+export function PagesHealth() {
+  const health = useHealth()
+  const body = health.data
+
+  return (
+    <div className={css.sheet}>
+      <p className={css.kicker}>the model, running</p>
+      <h1 className={css.h1}>Health</h1>
+      <p className={css.lede}>
+        rebar serves these pages and the conversation from the same process, so
+        what is below is the state of the thing answering you, not a status page
+        kept somewhere else.
+      </p>
+
+      <div className={css.stats}>
+        <div className={css.stat}>
+          <span className={css.statValue}>
+            {body === null ? '-' : body.ok === false ? 'down' : 'up'}
+          </span>
+          <span className={css.statLabel}>status</span>
+        </div>
+        <div className={css.stat}>
+          <span className={css.statValue}>{body === null ? '-' : duration(body.uptime)}</span>
+          <span className={css.statLabel}>uptime</span>
+        </div>
+        <div className={css.stat}>
+          <span className={css.statValue}>{body === null ? '-' : bytes(body.rss)}</span>
+          <span className={css.statLabel}>resident</span>
+        </div>
+        <div className={css.stat}>
+          <span className={css.statValue}>{body === null ? '-' : body.inflight}</span>
+          <span className={css.statLabel}>in flight</span>
+        </div>
+      </div>
+
+      {health.error !== '' ? (
+        <p className={css.error}>
+          No answer from the model ({health.error}). If the conversation is also
+          silent, its service is down; if only this page is, the health endpoint
+          moved.
+        </p>
+      ) : null}
+
+      {body !== null ? (
+        <div className={css.kv}>
+          <div className={css.kvKey}>model</div>
+          <div className={css.kvValue}>{body.model}</div>
+          <div className={css.kvKey}>workspace</div>
+          <div className={css.kvValue}>{body.user}</div>
+          <div className={css.kvKey}>uptime, seconds</div>
+          <div className={css.kvValue}>{String(body.uptime)}</div>
+          <div className={css.kvKey}>resident, bytes</div>
+          <div className={css.kvValue}>{String(body.rss)}</div>
+          <div className={css.kvKey}>requests in flight</div>
+          <div className={css.kvValue}>{String(body.inflight)}</div>
+        </div>
+      ) : health.busy ? (
+        <p className={css.empty}>Asking the model…</p>
+      ) : null}
+
+      <h2 className={css.h2}>What the pages read</h2>
+      <div className={css.kv}>
+        {ENDPOINTS.map((endpoint) => (
+          <div key={endpoint.path} style={{ display: 'contents' }}>
+            <div className={css.kvKey}>{endpoint.path}</div>
+            <div className={css.kvValue}>{endpoint.what}</div>
+          </div>
+        ))}
+      </div>
+
+      <p className={css.lede} style={{ marginTop: 18 }}>
+        These are read over loopback only. The model binds 127.0.0.1, which is
+        also why the browser can reach them without a key of its own.
+      </p>
+
+      <p style={{ marginTop: 16 }}>
+        <button type="button" className={css.action} onClick={health.reload}>
+          {health.busy ? 'Asking…' : 'Ask again'}
+        </button>
+      </p>
+    </div>
+  )
+}
