@@ -82,4 +82,15 @@ describe('readOutcome of a nominated slice', () => {
     expect(outcome.needs).toBe('')
     expect(verdictLine(outcome)).toBe('closed')
   })
+
+  it('names the route that closed it when a rung did not', () => {
+    const outcome = readOutcome({
+      verdict: 'closed',
+      via: 'retrieval',
+      seconds: 9.2,
+      family: 'ladder',
+    })
+    expect(outcome.via).toBe('retrieval')
+    expect(verdictLine(outcome)).toBe('closed · retrieval · ladder · 9.2 s')
+  })
 })

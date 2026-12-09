@@ -28,6 +28,8 @@ export interface MathOutcome {
   readonly verdict: MathVerdict | null
   /** The rung or proof that closed it; empty when nothing did. */
   readonly rung: string
+  /** The route that closed it, such as `retrieval`; empty when a rung did. */
+  readonly via: string
   /** Seconds the judgement took, or null when the call recorded no duration. */
   readonly seconds: number | null
   /** The reading's family, such as `integral` or `equation`; empty when absent. */
@@ -46,6 +48,7 @@ export interface MathOutcome {
 const NOTHING: MathOutcome = {
   verdict: null,
   rung: '',
+  via: '',
   seconds: null,
   family: '',
   rungs: [],
@@ -145,6 +148,7 @@ export function readOutcome(meta: unknown): MathOutcome {
   return {
     verdict: verdictOf(data),
     rung: text(data.rung),
+    via: text(data.via),
     seconds: typeof data.seconds === 'number' ? data.seconds : null,
     family: familyOf(data),
     rungs: rungsOf(data.rungs),
@@ -163,6 +167,7 @@ export function verdictLine(outcome: MathOutcome): string {
   if (outcome.verdict === null) return ''
   const parts: string[] = [outcome.verdict]
   if (outcome.rung !== '') parts.push(outcome.rung)
+  if (outcome.via !== '') parts.push(outcome.via)
   if (outcome.family !== '') parts.push(outcome.family)
   if (outcome.seconds !== null) parts.push(`${outcome.seconds.toFixed(1)} s`)
   return parts.join(' · ')
