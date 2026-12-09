@@ -47,15 +47,19 @@ export const MATH_TOOLS: readonly MathTool[] = [
     role: 'Their words in, a quoted Lean statement and its verdict out.',
     body: 'Passes the sentence as a person said it, reads it against a fixed '
       + 'catalogue of encodings, quotes the Lean statement it chose so the '
-      + 'choice can be argued with, then checks that statement. Reach for it '
-      + 'when the request is informal. When a Lean statement already exists, '
-      + 'math_ladder is the shorter path.',
+      + 'choice can be argued with, then checks that statement. The catalogue '
+      + 'reads arithmetic and comparisons, lists and propositions, derivatives '
+      + 'and limits and series, definite integrals and antiderivatives, '
+      + 'equations up to degree five and factorisations; a sentence outside it '
+      + 'is refused with the words it could not read rather than guessed at. '
+      + 'Reach for it when the request is informal. When a Lean statement '
+      + 'already exists, math_ladder is the shorter path.',
     args: [
       { name: 'question', required: true, summary: 'The words as the person asked them.' },
       { name: 'project', required: false, summary: 'Which Lean project to read the statement against.' },
       { name: 'timeout', required: false, summary: 'How long Lean may spend before the call gives up.' },
     ],
-    example: 'is 2 + 2 = 4 in Lean?',
+    example: 'the integral of x squared from 0 to 1',
   },
   {
     name: 'math_status',
@@ -81,11 +85,13 @@ export const MATH_TOOLS: readonly MathTool[] = [
   },
   {
     name: 'math_ladder',
-    role: 'Search, not the model: rfl, decide, simp, omega, grind, in order.',
+    role: 'Search, not the model: rfl, decide and simp first, grind last.',
     body: 'Tries the ordered tactic ladder against a statement and reports '
-      + 'which rung closed it. It is the stronger of the two ways to prove '
-      + 'here, and it costs no model call, so it belongs before math_prove '
-      + 'rather than after it.',
+      + 'which rung closed it, which rungs it tried, and what the ones that '
+      + 'failed said. A conjunction is split first and the rungs retried on '
+      + 'each side, which is the one thing none of them does by itself. It is '
+      + 'the stronger of the two ways to prove here, and it costs no model '
+      + 'call, so it belongs before math_prove rather than after it.',
     args: [
       { name: 'statement', required: true, summary: 'The Lean statement to close.' },
       { name: 'prelude', required: false, summary: 'Imports or definitions the statement needs.' },

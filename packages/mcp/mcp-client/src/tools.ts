@@ -467,6 +467,18 @@ function createOutput(rawName: string, structuredSchema: JsonSchemaNode | undefi
       const result = value as McpResult
       return [{ type: 'text', text: extractText(result.content, rawName) }]
     },
+    // A server that advertises structured output has promised a
+    // machine-readable result, so a row that draws this call reads the same
+    // argument the text was rendered from instead of parsing the prose back
+    // out of the reply. Declared only when that promise exists: a tool without
+    // one keeps its result text-only rather than storing an empty object on
+    // every stored call.
+    ...structuredSchema === undefined ? {} : {
+      presentationMeta(_args: unknown, value: JsonValue): JsonValue {
+        const result = value as McpResult
+        return result.structuredContent ?? {}
+      },
+    },
   }
 }
 

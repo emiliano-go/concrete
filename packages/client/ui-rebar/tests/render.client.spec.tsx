@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { MarkdownText, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ToolCallOwnerProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import { RebarTraceBody } from '../src/client/RebarTraceBody.tsx'
-import { MathToolView } from '../src/client/MathToolView.tsx'
+import { MATH_TOOLS, MathToolView } from '../src/client/MathToolView.tsx'
 import { readableReasoning } from '../src/client/trace.ts'
 
 afterEach(cleanup)
@@ -42,10 +42,10 @@ function body(rawText: string, text: string): HTMLElement {
   return container
 }
 
-function owner(block: unknown): Parameters<typeof MathToolView>[0] {
+function owner(block: unknown, toolName = 'mcp__rebar-math__math_prove'): Parameters<typeof MathToolView>[0] {
   const common: ToolCallOwnerProps = {
     callId: 'call-math',
-    toolName: 'mcp__rebar-math__math_prove',
+    toolName,
     useDisclosure: () => [false, () => undefined],
     loadImage: () => undefined,
     openFile: () => undefined,
@@ -152,5 +152,80 @@ describe('MathToolView', () => {
     )
     expect(container.textContent).toContain('timeout')
     expect(container.textContent).toContain('Not proved after 3 rounds.')
+  })
+})
+
+describe('MathToolView with a structured result', () => {
+  function row(toolName: string, meta: unknown, args: Record<string, unknown>): HTMLElement {
+    const { container } = render(
+      <MathToolView {...owner({
+        phase: 'result',
+        kind: 'tool-result',
+        call: { name: `mcp__rebar-math__${toolName}`, argsRaw: JSON.stringify(args) },
+        content: [{ type: 'text', text: '**Closed** by `grind` in 2.4 s.' }],
+        meta,
+      }, `mcp__rebar-math__${toolName}`)} />,
+    )
+    return container
+  }
+
+  const READING = {
+    question: 'the integral of x squared from 0 to 1',
+    solved: true,
+    via: 'catalogue',
+    rung: "the catalogue's proof",
+    seconds: 2.4,
+    trace_summary: { kind: 'integral', states: 5, obligations: 2, checked: 2 },
+  }
+
+  it('asks the question back and states the verdict the call recorded', () => {
+    const container = row('math_ask', READING, { question: READING.question })
+    expect(container.textContent).toContain(READING.question)
+    const verdict = container.querySelector('[data-math-verdict]')
+    expect(verdict?.getAttribute('data-math-verdict')).toBe('closed')
+    expect(verdict?.textContent).toContain('integral')
+    expect(verdict?.textContent).toContain('2.4 s')
+  })
+
+  it('names the words a refusal could not read', () => {
+    const container = row(
+      'math_ask',
+      { question: 'how many primes', unknown: ['primes'], readings: [] },
+      { question: 'how many primes' },
+    )
+    expect(container.querySelector('[data-math-verdict]')?.getAttribute('data-math-verdict')).toBe('refused')
+    expect(container.querySelector('[data-math-unread]')?.textContent).toContain('primes')
+  })
+
+  it('shows the rungs a ladder tried and which one closed it', () => {
+    const meta = {
+      statement: 'theorem claim : 2 + 2 = 4',
+      solved: true,
+      rung: 'decide',
+      seconds: 4.3,
+      rungs: [
+        { name: 'rfl', tactic: 'rfl', ok: false, errors: ['Tactic `rfl` failed'], seconds: 1.9 },
+        { name: 'decide', tactic: 'decide', ok: true, errors: [], seconds: 2.3 },
+      ],
+    }
+    const container = row('math_ladder', meta, { statement: meta.statement })
+    const rungs = container.querySelectorAll('[data-math-rung]')
+    expect(rungs.length).toBe(2)
+    expect(rungs[0]?.getAttribute('data-math-rung')).toBe('failed')
+    expect(rungs[0]?.getAttribute('title')).toContain('failed')
+    expect(rungs[1]?.getAttribute('data-math-rung')).toBe('closed')
+  })
+
+  it('draws a call recorded without structured output', () => {
+    const container = row('math_ask', undefined, { question: 'n times 1 is n' })
+    expect(container.querySelector('[data-math-verdict]')).toBeNull()
+    expect(container.querySelector('[data-math-rungs]')).toBeNull()
+    expect(container.textContent).toContain('Closed')
+  })
+
+  it('gives every verb the catalogue documents a row of its own', () => {
+    expect([...MATH_TOOLS].sort()).toEqual([
+      'math_ask', 'math_check', 'math_ladder', 'math_prove', 'math_status',
+    ])
   })
 })

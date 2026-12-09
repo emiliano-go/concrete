@@ -37,6 +37,74 @@
   color: var(--dsw-alias-state-error-primary);
 }
 
+/* The verdict a call recorded as data: closed, open, or never read as a claim. */
+.verdict {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in oklab, currentColor 7%, transparent);
+}
+
+.closed {
+  color: var(--dsw-alias-state-success-primary);
+}
+
+.open {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+.refused {
+  color: var(--dsw-alias-state-idle-primary);
+}
+
+/* The rungs a ladder tried, in the order it tried them. */
+.rungs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rung {
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  opacity: 0.55;
+  border: 0.5px solid color-mix(in oklab, currentColor 18%, transparent);
+}
+
+.rungMiss {
+  text-decoration: line-through;
+}
+
+.rungOk {
+  opacity: 1;
+  color: var(--dsw-alias-state-success-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 45%, transparent);
+}
+
+/* The words a refusal could not read. */
+.unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.unreadLead {
+  font-size: 10.5px;
+  opacity: 0.55;
+}
+
+.word {
+  font-size: 10.5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in oklab, currentColor 8%, transparent);
+}
+
 .prose {
   font-size: 12.5px;
   line-height: 1.5;

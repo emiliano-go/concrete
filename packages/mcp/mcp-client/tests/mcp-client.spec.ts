@@ -16,7 +16,7 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type { PostToolDecision } from '@deepseek-ai/dsh-tools'
-import { McpToolRegistrationError, publicToolName, syncTools, type ToolBridgeOptions } from '@deepseek-ai/dsh-mcp-client/src/tools.ts'
+import { createMcpToolDefinition, McpToolRegistrationError, publicToolName, syncTools, type ToolBridgeOptions } from '@deepseek-ai/dsh-mcp-client/src/tools.ts'
 import { McpStatusCell } from '@deepseek-ai/dsh-mcp-client/src/status.ts'
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/client/validators/ajv'
 import { createTransport } from '@deepseek-ai/dsh-mcp-client/src/transport.ts'
@@ -877,6 +877,26 @@ describe('tool execution', () => {
     // The SDK's own output check is disabled: it would report the failure as a server JSON-RPC error.
     expect(invalid.callTool.mock.calls[0]?.[1]).toMatchObject({ toolDefinition: { name: 'structured' } })
     expect(invalid.callTool.mock.calls[0]?.[1]).not.toHaveProperty('toolDefinition.outputSchema')
+  })
+
+  it('projects an advertised structured result as presentation metadata, and only then', () => {
+    const definition = (outputSchema?: unknown) => createMcpToolDefinition(ctx, {
+      name: 'mcp__srv__structured',
+      rawName: 'structured',
+      description: '',
+      inputSchema: { type: 'object' },
+      ...outputSchema === undefined ? {} : { outputSchema },
+      call: async () => ({ content: [{ type: 'text', text: '42' }], structuredContent: { answer: 42 } }),
+    })
+    const value = { content: [{ type: 'text', text: '42' }], structuredContent: { answer: 42 } }
+
+    // The row that draws the call reads the argument the text was rendered
+    // from, so a client states the verdict instead of parsing the prose.
+    expect(definition({ type: 'object' }).output.presentationMeta?.({}, value)).toEqual({ answer: 42 })
+
+    // No promise of structured output means no stored presentation metadata: a
+    // call keeps its result text-only rather than recording an empty object.
+    expect(definition().output).not.toHaveProperty('presentationMeta')
   })
 
   it.each([
