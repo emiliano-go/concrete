@@ -894,6 +894,13 @@ describe('tool execution', () => {
     // from, so a client states the verdict instead of parsing the prose.
     expect(definition({ type: 'object' }).output.presentationMeta?.({}, value)).toEqual({ answer: 42 })
 
+    // A server may nominate the slice a row draws instead of handing over the
+    // whole result: the nomination is what gets stored, not the reply beside it.
+    expect(definition({ type: 'object' }).output.presentationMeta?.({}, {
+      content: [{ type: 'text', text: '42' }],
+      structuredContent: { answer: 42, presentation: { verdict: 'closed' } },
+    })).toEqual({ verdict: 'closed' })
+
     // No promise of structured output means no stored presentation metadata: a
     // call keeps its result text-only rather than recording an empty object.
     expect(definition().output).not.toHaveProperty('presentationMeta')

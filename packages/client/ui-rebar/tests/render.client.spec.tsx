@@ -228,4 +228,27 @@ describe('MathToolView with a structured result', () => {
       'math_ask', 'math_check', 'math_ladder', 'math_prove', 'math_status',
     ])
   })
+
+  it('draws a refusal from the slice: the shape, and the part still missing', () => {
+    const container = row('math_ask',
+      { verdict: 'refused', unknown: ['integral', 'from', 'to'],
+        shape: 'integral', needs: 'an integrand this table reads, and two bounds' },
+      { question: 'integral from 0 to 1' })
+    const needs = container.querySelector('[data-math-needs]')
+    expect(needs?.textContent).toContain('integrand')
+    expect(container.querySelector('[data-math-verdict]')
+      ?.getAttribute('data-math-verdict')).toBe('refused')
+    expect(container.querySelector('[data-math-unread]')?.textContent).toContain('from')
+  })
+
+  it('draws the verdict, the rung and the family the slice states', () => {
+    const container = row('math_ask',
+      { verdict: 'closed', rung: "the catalogue's proof", family: 'integral', seconds: 2.4 },
+      { question: 'the integral of x squared from 0 to 1' })
+    const badge = container.querySelector('[data-math-verdict]')
+    expect(badge?.getAttribute('data-math-verdict')).toBe('closed')
+    expect(badge?.textContent).toContain('integral')
+    expect(badge?.textContent).toContain('2.4 s')
+    expect(container.querySelector('[data-math-needs]')).toBeNull()
+  })
 })

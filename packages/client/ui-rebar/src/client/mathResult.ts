@@ -36,6 +36,10 @@ export interface MathOutcome {
   readonly rungs: readonly MathRung[]
   /** The words a refusal could not read; empty when the call read everything. */
   readonly unresolved: readonly string[]
+  /** The shape a refusal reached for, such as `integral`; empty when none. */
+  readonly shape: string
+  /** The part that shape still needed, in the server's words; empty when none. */
+  readonly needs: string
 }
 
 /** A call that recorded no data still draws, so its outcome is every field empty. */
@@ -46,6 +50,8 @@ const NOTHING: MathOutcome = {
   family: '',
   rungs: [],
   unresolved: [],
+  shape: '',
+  needs: '',
 }
 
 /**
@@ -94,16 +100,38 @@ function rungsOf(value: unknown): readonly MathRung[] {
   })
 }
 
+/** The three words the server states its verdict in, and the only ones taken. */
+const VERDICTS: readonly MathVerdict[] = ['closed', 'open', 'refused']
+
 /**
  * How a payload says it ended.
- * @param data - the whole structured result.
+ * @param data - the whole structured result, or the slice the server nominated.
  * @returns the verdict, or null when the payload states none.
  */
 function verdictOf(data: Record<string, unknown>): MathVerdict | null {
+  // A server that nominates a slice states the verdict itself; the derivation
+  // below is for a call recorded before it did, and for a tool that reports
+  // `solved` alone. An unknown word in `verdict` is not trusted as one.
+  const stated = text(data.verdict)
+  const known = VERDICTS.find(verdict => verdict === stated)
+  if (known !== undefined) return known
   if (data.solved === true) return 'closed'
   if (data.solved === false) return 'open'
   if (list(data.unknown).length > 0) return 'refused'
   return null
+}
+
+/**
+ * The family the catalogue read the sentence as, such as `integral`.
+ * @param data - the whole structured result, or the slice the server nominated.
+ * @returns the family; empty when the call recorded none.
+ */
+function familyOf(data: Record<string, unknown>): string {
+  const stated = text(data.family)
+  if (stated !== '') return stated
+  const summary = record(data.trace_summary)
+  if (summary === null) return ''
+  return text(summary.kind)
 }
 
 /**
@@ -114,14 +142,15 @@ function verdictOf(data: Record<string, unknown>): MathVerdict | null {
 export function readOutcome(meta: unknown): MathOutcome {
   const data = record(meta)
   if (data === null) return NOTHING
-  const summary = record(data.trace_summary)
   return {
     verdict: verdictOf(data),
     rung: text(data.rung),
     seconds: typeof data.seconds === 'number' ? data.seconds : null,
-    family: summary === null ? '' : text(summary.kind),
+    family: familyOf(data),
     rungs: rungsOf(data.rungs),
     unresolved: list(data.unknown).map(text).filter(word => word !== ''),
+    shape: text(data.shape),
+    needs: text(data.needs),
   }
 }
 

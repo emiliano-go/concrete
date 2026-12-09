@@ -476,7 +476,14 @@ function createOutput(rawName: string, structuredSchema: JsonSchemaNode | undefi
     ...structuredSchema === undefined ? {} : {
       presentationMeta(_args: unknown, value: JsonValue): JsonValue {
         const result = value as McpResult
-        return result.structuredContent ?? {}
+        const structured = result.structuredContent ?? {}
+        // A server may nominate the slice a call row needs instead of handing
+        // over the whole result. This one's replies carry the Lean source and a
+        // trace, and neither belongs in what a row draws or in what a session
+        // stores; the nomination is per reply, so a server that grows a field a
+        // row does not read does not grow every stored call with it.
+        const nominated = (structured as Record<string, unknown>).presentation
+        return nominated === undefined ? structured : (nominated as JsonValue)
       },
     },
   }

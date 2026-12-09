@@ -113,6 +113,16 @@ function Unread({ words }: { words: readonly string[] }) {
   )
 }
 
+/** The part of a shape a refusal was still missing, so the next attempt has it. */
+function Needs({ text }: { text: string }) {
+  return (
+    <div className={css.needs} data-math-needs>
+      <span className={css.needsLead}>needs</span>
+      <span>{text}</span>
+    </div>
+  )
+}
+
 export const MathToolView = memo(function MathToolView({ block, toolName }: ToolCallViewProps) {
   const goal = goalOf(block)
   const result = resultOf(block)
@@ -127,6 +137,7 @@ export const MathToolView = memo(function MathToolView({ block, toolName }: Tool
         {failure === undefined ? undefined : <span className={css.failure}>{failure.code}</span>}
       </div>
       {outcome.unresolved.length === 0 ? undefined : <Unread words={outcome.unresolved} />}
+      {outcome.needs === '' ? undefined : <Needs text={outcome.needs} />}
       {outcome.rungs.length === 0 ? undefined : <Rungs rungs={outcome.rungs} />}
       {result === '' ? undefined : (
         <div className={css.prose}>

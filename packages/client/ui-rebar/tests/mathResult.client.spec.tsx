@@ -49,3 +49,37 @@ describe('readOutcome', () => {
     expect(readOutcome({ rungs: [{ ok: true }, null, { name: '' }] }).rungs).toEqual([])
   })
 })
+
+describe('readOutcome of a nominated slice', () => {
+  it('takes the verdict the server stated over what it would infer', () => {
+    const outcome = readOutcome({ verdict: 'open', solved: true, unknown: ['x'] })
+    expect(outcome.verdict).toBe('open')
+  })
+
+  it('does not take a verdict word it does not know', () => {
+    expect(readOutcome({ verdict: 'almost', solved: true }).verdict).toBe('closed')
+  })
+
+  it('reads the family the slice states, without the trace beside it', () => {
+    expect(readOutcome({ verdict: 'closed', family: 'integral' }).family).toBe('integral')
+  })
+
+  it('carries the shape and the part a refusal still needed', () => {
+    const outcome = readOutcome({
+      verdict: 'refused',
+      unknown: ['integral', 'from', 'to'],
+      shape: 'integral',
+      needs: 'an integrand this table reads, and two bounds',
+    })
+    expect(outcome.shape).toBe('integral')
+    expect(outcome.needs).toContain('integrand')
+    expect(outcome.unresolved).toEqual(['integral', 'from', 'to'])
+  })
+
+  it('answers empty for a slice that states nothing', () => {
+    const outcome = readOutcome({ verdict: 'closed' })
+    expect(outcome.shape).toBe('')
+    expect(outcome.needs).toBe('')
+    expect(verdictLine(outcome)).toBe('closed')
+  })
+})
