@@ -21,6 +21,7 @@ export type NativePage = (typeof NATIVE_PAGES)[number]
 export type RebarRoute =
   | { readonly kind: 'hub' }
   | { readonly kind: 'calendar' }
+  | { readonly kind: 'capabilities' }
   | { readonly kind: 'tracked' }
   | { readonly kind: 'tool'; readonly tool: string }
   | { readonly kind: 'native'; readonly page: NativePage }
@@ -65,6 +66,7 @@ export function parseRoute(hash: string): RebarRoute | null {
   if (parts.length !== 1) return { kind: 'missing', path }
   const only = parts[0] ?? ''
   if (only === 'calendar') return { kind: 'calendar' }
+  if (only === 'capabilities') return { kind: 'capabilities' }
   if (only === TRACKED_SEGMENT) return { kind: 'tracked' }
   if (isNativePage(only)) return { kind: 'native', page: only }
   return { kind: 'missing', path }
@@ -79,6 +81,7 @@ export function routeHash(route: RebarRoute): string {
   switch (route.kind) {
     case 'hub': return `#${REBAR_PREFIX}`
     case 'calendar': return `#${REBAR_PREFIX}/calendar`
+    case 'capabilities': return `#${REBAR_PREFIX}/capabilities`
     case 'tracked': return `#${REBAR_PREFIX}/${TRACKED_SEGMENT}`
     case 'tool': return `#${REBAR_PREFIX}/${TRACKED_SEGMENT}/${encodeURIComponent(route.tool)}`
     case 'native': return `#${REBAR_PREFIX}/${route.page}`
@@ -92,6 +95,9 @@ export const HUB_HASH = routeHash({ kind: 'hub' })
 
 /** The Host calendar. */
 export const CALENDAR_HASH = routeHash({ kind: 'calendar' })
+
+/** What each tool may do, as the registry declares it. */
+export const CAPABILITIES_HASH = routeHash({ kind: 'capabilities' })
 
 /** Every tracked table, as an index. */
 export const TRACKED_HASH = routeHash({ kind: 'tracked' })

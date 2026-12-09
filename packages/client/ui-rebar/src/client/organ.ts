@@ -136,3 +136,73 @@ export async function readTools(signal?: AbortSignal): Promise<readonly OrganToo
   for (const [name, value] of Object.entries(tools)) rows.push(toolOf(name, value))
   return rows.sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/**
+ * One declared capability, exactly as the organ serves it.
+ *
+ * Nothing here is derived: the level, the privileges and the answers are the
+ * registry's own words, carried through so a page can show the contract the
+ * policy enforces instead of a description of it.
+ */
+export interface OrganCapability {
+  /** Registry name, exactly as the organ spells it. */
+  readonly tool: string
+  /** Whether the tool stores records or seeks sources. */
+  readonly level: string
+  /** The tool's own sentence about what it holds. */
+  readonly description: string
+  /** What a caller may do to the table. */
+  readonly actions: readonly string[]
+  /** What the capability policy will let it do. */
+  readonly privileges: readonly string[]
+  /** The question shapes the tool declares it can take. */
+  readonly answers: Readonly<Record<string, unknown>>
+  /** Whether this is a declaration rather than a render of its fields. */
+  readonly declared: boolean
+}
+
+/**
+ * One row, with the fields a page needs and nothing invented.
+ * @param value - whatever the organ put in the tools list.
+ * @returns the capability, or null when the row is not one.
+ */
+function capabilityOf(value: unknown): OrganCapability | null {
+  if (typeof value !== 'object' || value === null) return null
+  const row = value as Record<string, unknown>
+  const tool = typeof row.tool === 'string' ? row.tool : ''
+  if (tool === '') return null
+  const answers = typeof row.answers === 'object' && row.answers !== null
+    ? row.answers as Record<string, unknown>
+    : {}
+  return {
+    tool,
+    level: typeof row.level === 'string' ? row.level : '',
+    description: typeof row.description === 'string' ? row.description : '',
+    actions: stringsOf(row.actions),
+    privileges: stringsOf(row.privileges),
+    answers,
+    declared: row.declared === true,
+  }
+}
+
+/**
+ * Read the capability contract the organ serves.
+ * @param signal - optional caller signal.
+ * @returns one entry per tool, in name order.
+ */
+export async function readCapabilities(signal?: AbortSignal): Promise<readonly OrganCapability[]> {
+  const timer = patience(signal)
+  const response = await fetch(
+    `${ORGAN}/v1/rebar/capabilities`,
+    timer === undefined ? undefined : { signal: timer },
+  )
+  if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
+  const body = await response.json() as { readonly tools?: unknown }
+  if (!Array.isArray(body.tools)) return []
+  const rows: OrganCapability[] = []
+  for (const value of body.tools) {
+    const row = capabilityOf(value)
+    if (row !== null) rows.push(row)
+  }
+  return rows.sort((a, b) => a.tool.localeCompare(b.tool))
+}

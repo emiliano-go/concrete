@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { CALENDAR_HASH, parseRoute, routeHash } from '../src/client/pagesRoute.ts'
 import { PagesCalendar } from '../src/client/PagesCalendar.tsx'
+import { PagesCapabilities } from '../src/client/PagesCapabilities.tsx'
 import { PagesHub } from '../src/client/PagesHub.tsx'
 import { PagesNative } from '../src/client/PagesNative.tsx'
 import { PagesTracked, PagesTrackedTool } from '../src/client/PagesTracked.tsx'
@@ -31,6 +32,7 @@ afterEach(() => {
   setSource('meetings', undefined)
   setSource('plugins', undefined)
   setSource('records', undefined)
+  setSource('capabilities', undefined)
 })
 
 describe('the address book', () => {
@@ -38,6 +40,7 @@ describe('the address book', () => {
     const routes = [
       { kind: 'hub' } as const,
       { kind: 'calendar' } as const,
+      { kind: 'capabilities' } as const,
       { kind: 'tracked' } as const,
       { kind: 'tool', tool: 'expenses' } as const,
       { kind: 'native', page: 'models' } as const,
@@ -212,6 +215,49 @@ describe('a tracked table', () => {
     setSource('records', async () => [])
     render(<PagesTrackedTool tool="expenses" />)
     expect(await screen.findByText(/Nothing stored here yet/)).toBeTruthy()
+  })
+})
+
+describe('the capabilities page', () => {
+  const EXPENSES = {
+    tool: 'expenses',
+    level: 'store',
+    description: 'What was paid, one row per payment.',
+    actions: ['create', 'query'],
+    privileges: ['read', 'local_write', 'destructive'],
+    answers: {
+      lookup: true,
+      count: true,
+      sum: true,
+      extreme: null,
+      write: true,
+      forget: true,
+      when: 'date',
+    },
+    declared: true,
+  }
+
+  it('draws the declaration the registry serves, in its own words', async () => {
+    setSource('capabilities', async () => [EXPENSES])
+    render(<PagesCapabilities />)
+    expect(await screen.findByText('expenses')).toBeTruthy()
+    expect(screen.getByText('store')).toBeTruthy()
+    expect(screen.getByText('read, local_write, destructive')).toBeTruthy()
+    expect(screen.getByText('lookup, count, sum, write, forget')).toBeTruthy()
+    expect(screen.getByText('date')).toBeTruthy()
+    expect(screen.getByText(/1 tool, 1 declared/)).toBeTruthy()
+  })
+
+  it('says so when the organ declared nothing', async () => {
+    setSource('capabilities', async () => [])
+    render(<PagesCapabilities />)
+    expect(await screen.findByText(/declared nothing/)).toBeTruthy()
+  })
+
+  it('does not draw a row that names no tool as a declaration', async () => {
+    setSource('capabilities', async () => [{ nope: true }])
+    render(<PagesCapabilities />)
+    expect(await screen.findByText(/declared nothing/)).toBeTruthy()
   })
 })
 
