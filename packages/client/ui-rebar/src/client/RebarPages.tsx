@@ -13,6 +13,7 @@ import { PagesHub } from './PagesHub.tsx'
 import { PagesTracked, PagesTrackedTool } from './PagesTracked.tsx'
 import { PagesCalendar } from './PagesCalendar.tsx'
 import { PagesCapabilities } from './PagesCapabilities.tsx'
+import { PagesMemory } from './PagesMemory.tsx'
 import { PagesNative } from './PagesNative.tsx'
 import { PagesMath } from './PagesMath.tsx'
 import { mathTool } from './mathTools.ts'
@@ -132,6 +133,13 @@ function Layer({ route }: { route: RebarRoute }) {
           </button>
           <button
             type="button"
+            className={tabClass(route.kind === 'memory')}
+            onClick={() => { openPage({ kind: 'memory' }) }}
+          >
+            Memory
+          </button>
+          <button
+            type="button"
             className={tabClass(route.kind === 'native' && route.page === 'models')}
             onClick={() => { openPage({ kind: 'native', page: 'models' }) }}
           >
@@ -160,6 +168,7 @@ function Layer({ route }: { route: RebarRoute }) {
         {route.kind === 'hub' ? <PagesHub /> : null}
         {route.kind === 'calendar' ? <PagesCalendar /> : null}
         {route.kind === 'capabilities' ? <PagesCapabilities /> : null}
+        {route.kind === 'memory' ? <PagesMemory /> : null}
         {route.kind === 'tracked' ? <PagesTracked /> : null}
         {route.kind === 'tool' ? <PagesTrackedTool tool={route.tool} /> : null}
         {route.kind === 'native' ? (

@@ -565,6 +565,17 @@
   overflow-wrap: anywhere;
 }
 
+/* A remembered claim can run to several hundred characters, and a column of
+   those is a page nobody reads. Three lines are enough to recognise it: the
+   whole sentence stays in the document for a screen reader, is reachable on
+   hover, and leaves in the export unchanged. */
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
 .lineAmount {
   grid-column: 2;
   grid-row: 1;

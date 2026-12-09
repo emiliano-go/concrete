@@ -10,6 +10,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { CALENDAR_HASH, parseRoute, routeHash } from '../src/client/pagesRoute.ts'
 import { PagesCalendar } from '../src/client/PagesCalendar.tsx'
 import { PagesCapabilities } from '../src/client/PagesCapabilities.tsx'
+import { PagesMemory } from '../src/client/PagesMemory.tsx'
 import { PagesHub } from '../src/client/PagesHub.tsx'
 import { PagesNative } from '../src/client/PagesNative.tsx'
 import { PagesTracked, PagesTrackedTool } from '../src/client/PagesTracked.tsx'
@@ -33,6 +34,7 @@ afterEach(() => {
   setSource('plugins', undefined)
   setSource('records', undefined)
   setSource('capabilities', undefined)
+  setSource('memory', undefined)
 })
 
 describe('the address book', () => {
@@ -41,6 +43,7 @@ describe('the address book', () => {
       { kind: 'hub' } as const,
       { kind: 'calendar' } as const,
       { kind: 'capabilities' } as const,
+      { kind: 'memory' } as const,
       { kind: 'tracked' } as const,
       { kind: 'tool', tool: 'expenses' } as const,
       { kind: 'native', page: 'models' } as const,
@@ -258,6 +261,81 @@ describe('the capabilities page', () => {
     setSource('capabilities', async () => [{ nope: true }])
     render(<PagesCapabilities />)
     expect(await screen.findByText(/declared nothing/)).toBeTruthy()
+  })
+})
+
+describe('the memory page', () => {
+  const FACT = {
+    id: 'm1',
+    class: 'factual',
+    type: 'observation',
+    title: 'rebar fact: wifi (user:default)',
+    statement: "default's wifi is net5",
+    tags: ['rebar', 'memory:factual'],
+    confidence: 0.9,
+    createdAt: '2026-12-08T20:58:56Z',
+    verifiedAt: '',
+    evidence: [],
+  }
+  const DOCUMENT = {
+    id: 'm2',
+    class: 'documentary',
+    type: 'observation',
+    title: 'rebar document: manual.pdf',
+    statement: 'The manual says the plate is ABC123.',
+    tags: ['rebar', 'memory:documentary'],
+    confidence: 0.8,
+    createdAt: '2026-12-08T21:00:00Z',
+    verifiedAt: '',
+    evidence: ['/home/default/data/documents/notes/manual.pdf'],
+  }
+  const REMEMBERED = {
+    store: '/home/default/.rebar/memory',
+    user: 'default',
+    total: 2,
+    past: 1,
+    classes: { factual: 1, episodic: 0, procedural: 0, documentary: 1 },
+    items: [FACT, DOCUMENT],
+    error: '',
+  }
+
+  it('draws each claim under the system it was filed under', async () => {
+    setSource('memory', async () => [REMEMBERED])
+    render(<PagesMemory />)
+    expect(await screen.findByText("default's wifi is net5")).toBeTruthy()
+    expect(screen.getByText('The manual says the plate is ABC123.')).toBeTruthy()
+    expect(screen.getByText(/2 remembered things/)).toBeTruthy()
+    expect(screen.getByText(/\/home\/default\/\.rebar\/memory/)).toBeTruthy()
+    expect(screen.getByText(/1 claim is set aside as no longer true/)).toBeTruthy()
+    expect(screen.getByText(/factual · observation · confidence 0.9/)).toBeTruthy()
+    expect(screen.getByText(/confidence 0.8 · 1 source/)).toBeTruthy()
+  })
+
+  it('says a system is empty rather than leaving it out', async () => {
+    setSource('memory', async () => [REMEMBERED])
+    render(<PagesMemory />)
+    expect(await screen.findByText('episodic')).toBeTruthy()
+    expect(screen.getByText('procedural')).toBeTruthy()
+    expect(screen.getByText('Nothing episodic is remembered.')).toBeTruthy()
+    expect(screen.getByText('Nothing procedural is remembered.')).toBeTruthy()
+  })
+
+  it('repeats the organ when the store could not be read', async () => {
+    setSource('memory', async () => [{
+      ...REMEMBERED,
+      total: 0,
+      items: [],
+      classes: { factual: 0, episodic: 0, procedural: 0, documentary: 0 },
+      error: 'the memory mirror is off, so nothing is written or read',
+    }])
+    render(<PagesMemory />)
+    expect(await screen.findByText('the memory mirror is off, so nothing is written or read')).toBeTruthy()
+  })
+
+  it('says so when the answer carries no memory', async () => {
+    setSource('memory', async () => [{ nope: true }])
+    render(<PagesMemory />)
+    expect(await screen.findByText(/answered with no memory in it/)).toBeTruthy()
   })
 })
 

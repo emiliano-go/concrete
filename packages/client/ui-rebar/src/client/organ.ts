@@ -206,3 +206,122 @@ export async function readCapabilities(signal?: AbortSignal): Promise<readonly O
   }
   return rows.sort((a, b) => a.tool.localeCompare(b.tool))
 }
+
+/** One remembered thing, as the organ reads it out of the store. */
+export interface OrganMemoryItem {
+  readonly id: string
+  /**
+   * Which of the four systems it was filed under: factual, episodic, procedural
+   * or documentary. The organ calls this field `class`, and the page keeps that
+   * name rather than renaming what it was given.
+   */
+  readonly class: string
+  readonly type: string
+  readonly title: string
+  readonly statement: string
+  readonly tags: readonly string[]
+  /** The confidence the store recorded for the claim, when it recorded one. */
+  readonly confidence: number | null
+  readonly createdAt: string
+  readonly verifiedAt: string
+  /** The files or records this claim came from, as paths. */
+  readonly evidence: readonly string[]
+}
+
+/** What the organ remembers, and which store it read to say so. */
+export interface OrganMemory {
+  /** The store the answer came from, so a page can name it. */
+  readonly store: string
+  readonly user: string
+  readonly total: number
+  /** How many claims are set aside as no longer true. */
+  readonly past: number
+  /** Counts per system, present even when a system holds nothing. */
+  readonly classes: Readonly<Record<string, number>>
+  readonly items: readonly OrganMemoryItem[]
+  /** Why the store could not be read, when it could not. */
+  readonly error: string
+}
+
+/**
+ * A string from an answer.
+ * @param value - whatever the organ sent.
+ * @returns the string, or an empty one.
+ */
+function strOf(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+/**
+ * A count from an answer.
+ * @param value - whatever the organ sent.
+ * @returns the figure, or zero.
+ */
+function countOf(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
+/**
+ * One remembered thing, or null when the row is not one.
+ * @param value - one entry of the organ's list.
+ * @returns the item, read field by field.
+ */
+function memoryItemOf(value: unknown): OrganMemoryItem | null {
+  if (typeof value !== 'object' || value === null) return null
+  const row = value as Record<string, unknown>
+  const item: OrganMemoryItem = {
+    id: strOf(row.id),
+    class: strOf(row.class),
+    type: strOf(row.type),
+    title: strOf(row.title),
+    statement: strOf(row.statement),
+    tags: stringsOf(row.tags),
+    confidence: typeof row.confidence === 'number' ? row.confidence : null,
+    createdAt: strOf(row.createdAt),
+    verifiedAt: strOf(row.verifiedAt),
+    evidence: stringsOf(row.evidence),
+  }
+  if (item.id === '' && item.statement === '' && item.title === '') return null
+  return item
+}
+
+/**
+ * Read what the organ remembers.
+ *
+ * The answer is one object rather than a list: the store it came from, the four
+ * system counts, and the number of claims set aside all belong to the answer and
+ * not to a row, so it is published as a single row and the page reads it whole.
+ * @param signal - optional caller signal.
+ * @returns the answer as one row, or nothing when the organ sent none.
+ */
+export async function readMemory(signal?: AbortSignal): Promise<readonly OrganMemory[]> {
+  const timer = patience(signal)
+  const response = await fetch(
+    `${ORGAN}/v1/rebar/memory`,
+    timer === undefined ? undefined : { signal: timer },
+  )
+  if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
+  const body = await response.json() as Record<string, unknown>
+  const classes: Record<string, number> = {}
+  if (typeof body.classes === 'object' && body.classes !== null) {
+    for (const [name, count] of Object.entries(body.classes)) {
+      if (typeof count === 'number') classes[name] = count
+    }
+  }
+  const items: OrganMemoryItem[] = []
+  if (Array.isArray(body.items)) {
+    for (const value of body.items) {
+      const item = memoryItemOf(value)
+      if (item !== null) items.push(item)
+    }
+  }
+  return [{
+    store: strOf(body.store),
+    user: strOf(body.user),
+    total: countOf(body.total),
+    past: countOf(body.past),
+    classes,
+    items,
+    error: strOf(body.error),
+  }]
+}
