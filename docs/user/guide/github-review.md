@@ -13,7 +13,7 @@ This opt-in overlay adds a signed GitHub endpoint to `dsh web`. When a pull requ
 
 The overlay defaults the Workspace to the launch directory and the listener to `127.0.0.1:3081`. Override them with `DSH_GITHUB_REVIEW_WORKSPACE` and `DSH_GITHUB_WEBHOOK_PORT`.
 
-## Start DSH
+## Start Rebar
 
 Generate a secret and retain the same value across restarts:
 

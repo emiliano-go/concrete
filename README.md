@@ -1,10 +1,12 @@
-# DeepSeek Harness
+# Rebar
 
 English | [中文](README.zh.md)
 
-## This fork
+## Introduction
 
-This is [emiliano-go/dsh-rebar](https://github.com/emiliano-go/dsh-rebar), a fork of DeepSeek Harness that carries one addition: the `rebar` client plugin in `packages/client/ui-rebar`. It turns the harness into the front end of a personal model whose rules do the routing, and whose 3.1 million parameter network only repairs what those rules refuse.
+Rebar is the harness for the rebar model, a personal model whose rules do the routing, and whose 3.1 million parameter network only repairs what those rules refuse. Rebar is built on the DSH and Cordis lineage, as a fork of DeepSeek Harness on the Cordis plugin architecture.
+
+This checkout is [emiliano-go/dsh-rebar](https://github.com/emiliano-go/dsh-rebar) and carries one addition beyond that lineage: the `rebar` client plugin in `packages/client/ui-rebar`. It turns the harness into the front end of the model described above.
 
 What the plugin adds, in the composer and in the session:
 
@@ -46,19 +48,15 @@ The weights are committed in that repository, so the only downloads are Lean and
 
 Both surfaces typeset: a trace keeps the thinking it summarizes above the flowchart, and the math tools render their statements, results and formulas as Markdown rather than as TeX source.
 
-Everything below is upstream DeepSeek Harness documentation and applies unchanged.
+The sections below describe running and developing Rebar.
 
-## Upstream
+## Overview
 
-DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com).
-
-It is built on an **everything-is-a-plugin** architecture and powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512).
-
-Documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
+Rebar (`dsh`) is an open-source agent harness with an **everything-is-a-plugin** architecture powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512).
 
 ## Developer preview
 
-DeepSeek Harness is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
+Rebar is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
 
 Review the [safety notice](SAFETY.md) before running the project.
 
@@ -79,8 +77,8 @@ The command starts the Web UI at `http://127.0.0.1:3080` by default and opens it
 To run from a repository checkout:
 
 ```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git
-cd deepseek-harness
+git clone https://github.com/emiliano-go/dsh-rebar.git
+cd dsh-rebar
 pnpm install
 pnpm run build
 pnpm dsh web
@@ -90,9 +88,9 @@ pnpm dsh web
 
 ## Community and support
 
-- Submit feedback or bug reports through [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
+- Submit feedback or bug reports through [GitHub Discussions](https://github.com/emiliano-go/dsh-rebar/discussions).
 - Add the [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic to your plugin repository for discoverability.
-- Join <a href="https://discord.gg/4MrtZUhpxg">DeepSeek Harness Discord community</a>.
+- Join <a href="https://discord.gg/4MrtZUhpxg">Rebar Discord community</a>.
 
 ## Contributing
 

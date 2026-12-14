@@ -1,6 +1,6 @@
 {
-  "name": "DeepSeek Harness",
-  "short_name": "DSH",
+  "name": "Rebar",
+  "short_name": "Rebar",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,4 +1,4 @@
-# 在网络代理后面运行 DSH
+# 在网络代理后面运行 Rebar
 
 [English](network-proxy.md) | 中文
 

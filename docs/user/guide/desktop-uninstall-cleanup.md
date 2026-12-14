@@ -1,4 +1,4 @@
-# Uninstall DSH Desktop
+# Uninstall Rebar Desktop
 
 English | [中文](desktop-uninstall-cleanup.zh.md)
 
@@ -28,7 +28,7 @@ sh -c '
 rm -rf -- \
   "$HOME/.dsh" \
   "$HOME/Library/Application Support/@deepseek-ai/dsh-desktop" \
-  "$HOME/Library/Logs/DeepSeek Harness" \
+  "$HOME/Library/Logs/Rebar" \
   "$HOME/Library/Preferences/com.deepseek.dsh.plist" \
   "$HOME/Library/Preferences/ByHost"/com.deepseek.dsh.ShipIt.*.plist \
   "$HOME/Library/Caches/com.deepseek.dsh" \
