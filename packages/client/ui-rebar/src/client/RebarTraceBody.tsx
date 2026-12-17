@@ -19,6 +19,37 @@ import { useGateVanish } from './gateState.ts'
 import { parseLoomTrace, parseTraceText, readableReasoning, toneOf, type RebarTrace, type RebarTraceEvent, type RebarUiAffordance } from './trace.ts'
 import css from './RebarTrace.module.css'
 
+/**
+ * How a step names itself on screen.
+ *
+ * The trace payload carries the pipeline's own vocabulary - `you`, `route`,
+ * `doorman` - which reads as internal slang in a customer-facing row. Each
+ * known step gets the word a person would use; an unknown step keeps its own
+ * name with its first letter raised, so a new pipeline stage still shows up
+ * without waiting for this table.
+ */
+const STEP_LABELS: Readonly<Record<string, string>> = {
+  you: 'You',
+  route: 'Route',
+  doorman: 'Doorman',
+  decoder: 'Decoder',
+  'intent decoder': 'Intent decoder',
+  repair: 'Repair',
+  gate: 'Gate',
+  verify: 'Verify',
+  contract: 'Contract',
+  web: 'Web',
+  docs: 'Docs',
+}
+
+/** The screen name for one step: a known label, or the step with a capital first letter. */
+export function stepLabel(step: string): string {
+  const known = STEP_LABELS[step.trim().toLowerCase()]
+  if (known !== undefined) return known
+  if (step === '') return ''
+  return step.charAt(0).toUpperCase() + step.slice(1)
+}
+
 type ReasoningBodyProps = PropsRuntime<'conversation.chat.reasoning.body'>
   & PropsRenderFactories
 
@@ -89,7 +120,7 @@ function FlowNode({ event, index, last, live, renderMarkdown }: {
   renderMarkdown: MarkdownRenderer
 }) {
   const tone = toneOf(event)
-  const step = String(event.step ?? '')
+  const step = stepLabel(String(event.step ?? ''))
   const verdict = String(event.verdict ?? '')
   const body = String(event.proposal ?? event.text ?? event.detail ?? event.note ?? event.reason ?? '')
   const chips: Array<[string, string]> = []
