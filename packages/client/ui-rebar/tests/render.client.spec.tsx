@@ -21,6 +21,9 @@ const factory = ((_name: string, props: { text: string; running: boolean }) =>
 
 const FENCE = '```'
 
+/** Composer text the reasoning body watches; empty means nothing was typed. */
+const useInput = ((selector: (state: { draft: string }) => unknown) => selector({ draft: '' })) as never
+
 const reasoning = [
   'The goal is $n + 0 = n$. Definitional equality closes it.',
   '',
@@ -37,6 +40,7 @@ function body(rawText: string, text: string): HTMLElement {
       running={false}
       renderFactorySlot={factory}
       inputActions={undefined}
+      useInput={useInput}
     />,
   )
   return container

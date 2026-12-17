@@ -15,11 +15,10 @@ import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import * as Connection from '@deepseek-ai/dsh-client-connection'
-import * as Token from '@deepseek-ai/dsh-host-authentication-token'
-import { BrowserAuth } from '@deepseek-ai/dsh-host-authentication-token/src/browser-auth.ts'
-import LocalCredentials from '@deepseek-ai/dsh-credentials-local'
 import HttpServer from '@deepseek-ai/dsh-host-webserver'
 import * as FrontendStatic from '../src/index.ts'
+/** The shipped Web app's local Operator provider, imported by path: the bundle publishes it through its built exports map only. */
+import * as LocalOperator from '../../../bundle/web-app/src/local-operator.ts'
 
 const heldIndex = vi.hoisted(() => ({
   path: undefined as string | undefined,
@@ -67,17 +66,15 @@ async function loadComposition(): Promise<Context> {
   await writeFile(join(dist, 'icon-192.png'), 'PNG')
   await mkdir(join(dist, 'empty'))
   const configPath = join(root, 'cordis.yml')
+  // Local-first: the page admits the Operator the Local Operator provider
+  // registers instead of exchanging a launch token, so no token row mounts.
   await writeFile(configPath, [
-    "- name: '@deepseek-ai/dsh-credentials-local'",
-    '  config:',
-    `    path: '${join(root, '.credentials.yaml')}'`,
-    '    watch: false',
     "- name: '@deepseek-ai/dsh-host-webserver'",
     '  config:',
     "    host: '127.0.0.1'",
     '    port: 0',
     "- name: '@deepseek-ai/dsh-client-connection'",
-    "- name: '@deepseek-ai/dsh-host-authentication-token'",
+    "- name: '@deepseek-ai/dsh-web-app/local-operator'",
     '- id: frontend',
     "  name: '@deepseek-ai/dsh-host-frontend-static'",
     '  config:',
@@ -90,10 +87,9 @@ async function loadComposition(): Promise<Context> {
   await context.plugin(Loader)
   context.loader.builtins.include = Include
   const modules = new Map<string, unknown>([
-    ['@deepseek-ai/dsh-credentials-local', LocalCredentials],
     ['@deepseek-ai/dsh-host-webserver', HttpServer],
     ['@deepseek-ai/dsh-client-connection', Connection],
-    ['@deepseek-ai/dsh-host-authentication-token', Token],
+    ['@deepseek-ai/dsh-web-app/local-operator', LocalOperator],
     ['@deepseek-ai/dsh-host-frontend-static', FrontendStatic],
   ])
   context.loader.internal = {
@@ -135,24 +131,13 @@ describe('real Loader composition', () => {
     expect(unloaded).toEqual([])
     const server = loaded.webServer
     const port = server.port
-    const auth = await BrowserAuth.create(loaded[Context.root], loaded.credentials, 30)
-    const launchUrl = new URL(auth.authenticatedUrl(`http://127.0.0.1:${String(port)}`))
-    const exchange = await fetch(launchUrl, { redirect: 'manual' })
-    expect(exchange.status).toBe(303)
-    expect(exchange.headers.get('location')).toBe('./')
-    const setCookie = exchange.headers.get('set-cookie')
-    if (setCookie === null) throw new Error('authenticated frontend did not set a cookie')
-    const cookie = setCookie.split(';', 1)[0]!
-    const authenticated = (init?: RequestInit): RequestInit => {
-      const headers = new Headers(init?.headers)
-      headers.set('cookie', cookie)
-      return { ...init, headers }
-    }
+    // Local-first: no launch token and no Cookie exist; the page answers the
+    // Operator provider for every trusted caller.
+    const authenticated = (init?: RequestInit): RequestInit => init ?? {}
 
     expect(await request(port, '/')).toMatchObject({
-      status: 401,
-      type: null,
-      body: 'unauthorized',
+      status: 200,
+      type: 'text/html; charset=utf-8',
     })
 
     // Real assets with their MIME types; a live rebuild is served on the next read.
@@ -184,7 +169,7 @@ describe('real Loader composition', () => {
       renderedFor.push(peer)
       rows.push({ kind: 'script-preload', src: 'plugins/boot.js' })
     })
-    expect((await request(port, '/index.html?token=ordinary-query')).status).toBe(401)
+    expect((await request(port, '/index.html?token=ordinary-query')).status).toBe(200)
     for (const path of ['/', '/index.html', '/?view=test', '/index.html?token=ordinary-query']) {
       const got = await request(port, path, authenticated())
       expect(got.status).toBe(200)
@@ -199,11 +184,12 @@ describe('real Loader composition', () => {
       expect(base).toBeLessThan(got.body.indexOf('<link rel="preload" as="script" href="plugins/boot.js">'))
       expect(base).toBeLessThan(got.body.indexOf('<script>window.__T__=1</script>'))
     }
-    // Default-token requests render for the Peer owned by the token provider.
-    const admission = loaded.connection.authentication.authenticate({ headers: { host: `127.0.0.1:${String(port)}`, cookie } })
-    if ('rejection' in admission) throw new Error('token provider refused its issued Cookie')
-    expect(admission.peer).not.toBe(loaded.connection.browserPeer)
-    expect(renderedFor).toEqual([admission.peer, admission.peer, admission.peer, admission.peer])
+    // Every HTTP index renders for the Operator the Local Operator provider owns.
+    const admitted = loaded.connection.authentication.authenticate({ headers: { host: `127.0.0.1:${String(port)}` } })
+    if ('rejection' in admitted) throw new Error('the Local Operator provider refused its own Host')
+    expect(admitted.peer.principal).toEqual({ kind: 'owner' })
+    expect(renderedFor.length).toBe(5)
+    expect(renderedFor.every(peer => peer === admitted.peer)).toBe(true)
     offRows()
     expect(await request(port, '/', authenticated({ method: 'HEAD' }))).toEqual({
       status: 200,
@@ -274,50 +260,50 @@ describe('real Loader composition', () => {
     const inProcess = await loaded.webServer.readResource(new Request('http://reader.invalid/'), reader)
     await inProcess.text()
     expect(attempts).toBe(0)
-    expect((await request(loaded.webServer.port, '/')).status).toBe(401)
-    expect(attempts).toBe(1)
-    expect((await request(loaded.webServer.port, '/index.html', { method: 'HEAD' })).status).toBe(401)
-    expect(attempts).toBe(2)
+    // The Local Operator is the deployment default: it answers the page, so
+    // this later provider never has to decide the request.
+    expect((await request(loaded.webServer.port, '/')).status).toBe(200)
+    expect(attempts).toBe(0)
+    expect((await request(loaded.webServer.port, '/index.html', { method: 'HEAD' })).status).toBe(200)
+    expect(attempts).toBe(0)
   })
 
-  it('renders each HTTP index for the Peer returned by page admission', { timeout: 60_000 }, async () => {
+  it('renders each HTTP index for the one Peer the page admission selects', { timeout: 60_000 }, async () => {
     const loaded = await loadComposition()
-    const reader = loaded.connection.createPeer({ principal: { kind: 'owner' }, interactions: 'none' })
-    expect(reader).not.toBe(loaded.connection.browserPeer)
+    // The Local Operator is the page's identity; a counted observation locks
+    // in that a later, claiming provider never runs and that every render uses
+    // that same Peer.
     let attempts = 0
-    const unregister = loaded.connection.authentication.register({
-      authenticate(input) {
-        attempts++
-        const value = input.headers instanceof Headers ? input.headers.get('x-reader') : input.headers['x-reader']
-        return value === 'external' ? reader : undefined
-      },
-    })
+    const unregister = loaded.connection.authentication.register({ authenticate() { attempts++; return undefined } })
     const renderedFor: Connection.PeerScope[] = []
     loaded.on('webserver/index-inject', (rows, peer) => {
       renderedFor.push(peer)
-      rows.push({ kind: 'global', name: '__READER__', value: peer === reader })
+      rows.push({ kind: 'global', name: '__PAGE__', value: true })
     })
+    const admitted = loaded.connection.authentication.authenticate({ headers: { host: `127.0.0.1:${String(loaded.webServer.port)}` } })
+    if ('rejection' in admitted) throw new Error('the page has no admitted Operator')
     for (const path of ['/', '/index.html']) {
-      const response = await request(loaded.webServer.port, path, { headers: { 'x-reader': 'external' } })
+      const response = await request(loaded.webServer.port, path)
       expect(response.status).toBe(200)
-      expect(response.body).toContain('globalThis["__READER__"] = true')
+      expect(response.body).toContain('globalThis["__PAGE__"] = true')
     }
-    expect(renderedFor).toEqual([reader, reader])
-    expect(attempts).toBe(2)
+    expect(renderedFor).toEqual([admitted.peer, admitted.peer])
+    expect(attempts).toBe(0)
     await unregister()
-    expect((await request(loaded.webServer.port, '/', { headers: { 'x-reader': 'external' } })).status).toBe(401)
+    expect((await request(loaded.webServer.port, '/')).status).toBe(200)
   })
 
-  it('reports unavailable authentication without rendering the index', async () => {
+  it('keeps rendering the page when a later credential provider fails', async () => {
+    // The Local Operator is the deployment default and runs after the rest, so
+    // a later verifier that fails is recorded for the registry without taking
+    // the page down: its own Cookie checks belong to a deployment that mounts it.
     const loaded = await loadComposition()
-    loaded.connection.authentication.register({ authenticate() { throw new Error('provider unavailable') } })
     const rendered = vi.fn()
     loaded.on('webserver/index-inject', rendered)
-    for (const path of ['/', '/index.html']) {
-      expect(await request(loaded.webServer.port, path)).toMatchObject({ status: 503, body: 'authentication unavailable' })
-      expect(await request(loaded.webServer.port, path, { method: 'HEAD' })).toMatchObject({ status: 503, body: '' })
-    }
-    expect(rendered).not.toHaveBeenCalled()
+    const unregister = loaded.connection.authentication.register({ authenticate() { throw new Error('provider unavailable') } })
+    expect((await request(loaded.webServer.port, '/')).status).toBe(200)
+    expect(rendered).toHaveBeenCalledOnce()
+    await unregister()
   })
 
   it.each(['request', 'peer'] as const)('does not inject an index after its %s ends during file reading', { timeout: 60_000 }, async (ended) => {

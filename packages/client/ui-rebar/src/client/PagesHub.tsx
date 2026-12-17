@@ -7,13 +7,17 @@
  * surfaces sit underneath as doors, because a reader who wants the calendar
  * should not have to read the calendar to find it.
  */
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
+import {
+  IconClockOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconPluginPinwheelOutlineRegular,
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { words } from './labels.ts'
 import { MATH_GROUP_TITLE, MATH_TOOLS } from './mathTools.ts'
 import { sendDraft } from './pagesBridge.ts'
 import { closePage, openPage, type RebarRoute } from './pagesRoute.ts'
 import { TOOL_PICKER, usePref } from './prefs.ts'
 import { useSource, type SourceState } from './sources.ts'
+import { DASHBOARD_WIDGETS } from './dashboardWidgets.tsx'
 import css from './Pages.module.css'
 
 /** One thing on today's list. */
@@ -30,16 +34,17 @@ interface Tile {
   readonly name: string
   readonly route: RebarRoute
   readonly source: string
+  readonly icon: ReactNode
   /** What the count counts, when it is not records. */
   readonly unit?: 'tool'
 }
 
 /** The doors under the list, in the order a day is usually read. */
 const TILES: readonly Tile[] = [
-  { name: 'Tracked', source: 'records', unit: 'tool', route: { kind: 'tracked' } },
-  { name: 'Calendar', source: 'schedule', route: { kind: 'calendar' } },
-  { name: 'Models', source: 'models', route: { kind: 'native', page: 'models' } },
-  { name: 'Plugins', source: 'plugins', route: { kind: 'native', page: 'plugins' } },
+  { name: 'Tools', source: 'records', unit: 'tool', route: { kind: 'tools' }, icon: <IconDatabaseOutlineRegular size={18} /> },
+  { name: 'Calendar', source: 'schedule', route: { kind: 'calendar' }, icon: <IconClockOutlineRegular size={18} /> },
+  { name: 'Models', source: 'models', route: { kind: 'native', page: 'models' }, icon: <IconDataOutlineRegular size={18} /> },
+  { name: 'Plugins', source: 'plugins', route: { kind: 'native', page: 'plugins' }, icon: <IconPluginPinwheelOutlineRegular size={18} /> },
 ]
 
 /** States the Host has already finished with, so they are not pending. */
@@ -349,7 +354,7 @@ function PendingList({ items }: { readonly items: readonly Pending[] }) {
   }
   return (
     <ul className={css.rows}>
-      {items.map((item) => (
+      {items.map(item => (
         <li key={item.key} className={css.row}>
           <span className={css.rowWhen}>{item.clock === '' ? 'all day' : item.clock}</span>
           <span className={css.rowMain}>{item.text}</span>
@@ -369,6 +374,7 @@ function Tile({ tile }: { readonly tile: Tile }) {
   const { rows, status } = useSource(tile.source)
   return (
     <button type="button" className={css.door} onClick={() => { openPage(tile.route) }}>
+      <span className={css.doorIcon} aria-hidden="true">{tile.icon}</span>
       <span className={css.doorText}>
         <span className={css.doorName}>{tile.name}</span>
       </span>
@@ -425,7 +431,7 @@ export function PagesHub() {
           </div>
           <div className={css.panel}>
             <ul className={css.rows}>
-              {next.map((item) => (
+              {next.map(item => (
                 <li key={item.key} className={css.row}>
                   <span className={css.rowWhen}>{item.clock}</span>
                   <span className={css.rowMain}>{item.text}</span>
@@ -437,18 +443,23 @@ export function PagesHub() {
         </section>
       )}
 
+      {DASHBOARD_WIDGETS.map((widget) => {
+        const Widget = widget.component
+        return <Widget key={widget.id} />
+      })}
+
       <section className={css.block}>
         <div className={css.blockHead}>
           <h2 className={css.h2}>Everything else</h2>
         </div>
         <div className={css.panel}>
-          {TILES.map((tile) => (
+          {TILES.map(tile => (
             <Tile key={tile.name} tile={tile} />
           ))}
         </div>
         <div className={css.linkRow}>
           <span>{MATH_GROUP_TITLE}</span>
-          {MATH_TOOLS.map((tool) => (
+          {MATH_TOOLS.map(tool => (
             <button
               key={tool.name}
               type="button"

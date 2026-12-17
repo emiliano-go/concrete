@@ -18,7 +18,7 @@ export function officeModelPatches() {
         compat: { thinkingFormat: 'deepseek' },
         models: [{ id: model, contextWindow: 128000, maxTokens: 8192, input: ['text', 'image'] }],
       } } } },
-    ] : [{ id: 'llm-deepseek', config: { thinking: 'enabled', reasoningEffort: 'high', maxTokens: 8192,
+    ] : [{ id: 'llm-deepseek', disabled: false, config: { thinking: 'enabled', reasoningEffort: 'high', maxTokens: 8192,
       models: [{ id: model, contextWindow: 128000, maxTokens: 8192, inputModalities: ['text', 'image'] }],
     } }],
     { id: 'agent-default-model', config: { provider: completions ? 'office-test' : 'deepseek-official', model } },

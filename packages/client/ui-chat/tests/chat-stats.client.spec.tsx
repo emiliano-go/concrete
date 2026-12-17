@@ -72,7 +72,7 @@ describe('deriveStats', () => {
     // tokenUsage projection); decodeTokens is a throughput input, not a
     // billed total.
     expect(Object.keys(stats).sort()).toEqual(
-      ['decodeMs', 'decodeTokens', 'llmMs', 'steps', 'toolMs', 'ttftMs', 'ttftSteps', 'turns'],
+      ['answerMs', 'decodeMs', 'decodeTokens', 'llmMs', 'steps', 'toolMs', 'ttftMs', 'ttftSteps', 'turns'],
     )
   })
 
@@ -144,7 +144,7 @@ describe('composer stats pills', () => {
   /** A whole-log sessionStats value: zeros plus overrides. */
   function sessionStats(overrides: Record<string, number>): Record<string, number> {
     return {
-      turns: 0, steps: 0, llmMs: 0, toolMs: 0, ttftMs: 0, ttftSteps: 0, decodeMs: 0, decodeTokens: 0,
+      turns: 0, steps: 0, llmMs: 0, toolMs: 0, ttftMs: 0, ttftSteps: 0, decodeMs: 0, decodeTokens: 0, answerMs: 0,
       ...overrides,
     }
   }
@@ -165,7 +165,7 @@ describe('composer stats pills', () => {
     return { uncachedInputTokens, outputTokens: 1, cacheReadTokens, cacheWriteTokens: 0 }
   }
 
-  /** A step whose timing yields 3.8s LLM, 0.8s TTFT, and 20 tok/s over 60 tokens. */
+  /** A step whose timing yields 3.8s LLM, 0.8s TTFT, 20 tok/s decode and 16 tok/s answer over 60 tokens. */
   const timedStep = (): AssistantMessageNode => ({
     ...assistant(1, 1, { outputTokens: 60 }),
     timing: { stepStartTime: 1_000, firstTokenTime: 1_800, completedTime: 4_800 },
@@ -174,9 +174,9 @@ describe('composer stats pills', () => {
   it('compact keeps only speed and cache hit, with no interactive statistics', () => {
     const { source } = makeSource({ nodes: [timedStep()] })
     const view = render(<StatsPills {...props(source)} usePerformanceUsage={selector => selector('compact')} />)
-    expect(view.container.textContent).toBe('20 tok/sCache hit 90%')
+    expect(view.container.textContent).toBe('Decode 20 tok/s·Answer 16 tok/sCache hit 90%')
     expect(view.queryByRole('button')).toBeNull()
-    fireEvent.mouseOver(view.getByText('20 tok/s'))
+    fireEvent.mouseOver(view.container.querySelector('[data-composer-stat="activity"]')!)
     expect(view.queryByRole('dialog')).toBeNull()
     view.rerender(<StatsPills {...props(source)} />)
     expect(view.getAllByRole('button')).toHaveLength(2)
@@ -195,9 +195,11 @@ describe('composer stats pills', () => {
   it('renders the counts reading and usage pill and hides a brand-new empty session', () => {
     const { source } = makeSource({ nodes: [assistant(1, 1)] })
     const view = render(<StatsPills {...props(source)} />)
-    // No timing on the fixture: the speed segment drops out and the dialog
-    // would have no rows, so the counts reading stays a static pill (no button).
-    expect(view.getByText('1 turns 1 steps').closest('button')).toBeNull()
+    // No timing on the fixture: both speed segments show the honest dash and
+    // the dialog would have no rows, so the counts reading stays a static pill.
+    const activityPill = view.container.querySelector('[data-composer-stat="activity"]')
+    expect(activityPill?.textContent).toBe('1 turns 1 steps·—·—')
+    expect(activityPill?.closest('button')).toBeNull()
     // Cache hit comes from the projection, so paging the window cannot change
     // it; the usage pill leads with the whole-log token total. Its accessible
     // name separates the segments the visual sep glyph joins.
@@ -239,8 +241,8 @@ describe('composer stats pills', () => {
     const { source } = makeSource({ nodes: [timedStep()] })
     const view = render(<StatsPills {...props(source)} />)
     const timePill = view.getAllByRole('button')[0]!
-    expect(timePill.textContent).toBe('1 turns 1 steps·20 tok/s')
-    expect(timePill.getAttribute('aria-label')).toBe('1 turns 1 steps · 20 tok/s')
+    expect(timePill.textContent).toBe('1 turns 1 steps·Decode 20 tok/s·Answer 16 tok/s')
+    expect(timePill.getAttribute('aria-label')).toBe('1 turns 1 steps · Decode 20 tok/s · Answer 16 tok/s')
   })
 
   it('marks each pill with its dock entry id', () => {
@@ -248,7 +250,7 @@ describe('composer stats pills', () => {
     const view = render(<StatsPills {...props(source)} />)
     const pills = [...view.container.querySelectorAll('[data-composer-stat]')]
     expect(pills.map(pill => [pill.getAttribute('data-composer-stat'), pill.textContent])).toEqual([
-      ['activity', '1 turns 1 steps·20 tok/s'],
+      ['activity', '1 turns 1 steps·Decode 20 tok/s·Answer 16 tok/s'],
       ['usage', '105 tok·Cache hit 90%'],
     ])
   })
@@ -275,7 +277,8 @@ describe('composer stats pills', () => {
     // No tool call in this session: the row is absent, not zeroed.
     expect(details.textContent).not.toContain('Tool time')
     expect(details.textContent).toContain('Avg time to first token (TTFT)0.8s')
-    expect(details.textContent).toContain('Tokens per second (TPS)20 tok/s')
+    expect(details.textContent).toContain('Decode speed (TPS)Decode 20 tok/s')
+    expect(details.textContent).toContain('Answer speed (TPS)Answer 16 tok/s')
     // Token accounting lives on the usage pill's own dialog, not here.
     expect(dialog.textContent).not.toContain('Token usage')
   })
@@ -359,7 +362,7 @@ describe('composer stats pills', () => {
     const { source } = makeSource({ nodes: [timedStep()] })
     const view = render(<StatsPills {...props(source, { tokenUsage: tokenUsage(9_995, 5) })} t={t} />)
     const [timePill, usagePill] = [...view.getAllByRole('button')] as [HTMLElement, HTMLElement]
-    expect(timePill.textContent).toBe('1 轮 1 步·20 tok/s')
+    expect(timePill.textContent).toBe('1 轮 1 步·解码 20 tok/s·回答 16 tok/s')
     // Whole-log total 9995 + 5 + 1 compacts to 10K.
     expect(usagePill.textContent).toBe('10K tok·缓存命中 99.95%')
     fireEvent.click(timePill)
@@ -367,7 +370,8 @@ describe('composer stats pills', () => {
     expect(timeDialog.getAttribute('aria-label')).toBe('会话统计')
     expect(timeDialog.textContent).toContain('模型用时3.8秒')
     expect(timeDialog.textContent).toContain('首 token 平均（TTFT）0.8秒')
-    expect(timeDialog.textContent).toContain('输出速度（TPS）20 tok/s')
+    expect(timeDialog.textContent).toContain('解码速度（TPS）解码 20 tok/s')
+    expect(timeDialog.textContent).toContain('回答速度（TPS）回答 16 tok/s')
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.click(usagePill)
     const usageDialog = view.getByRole('dialog')
@@ -437,7 +441,7 @@ describe('composer stats pills', () => {
   it('drops the usage pill when no projection is composed', () => {
     const { source } = makeSource({ nodes: [assistant(1, 1)] })
     const view = render(<StatsPills {...props(source, {})} />)
-    expect(view.container.textContent).toBe('1 turns 1 steps')
+    expect(view.container.textContent).toBe('1 turns 1 steps·—·—')
     // The untimed window has no dialog rows either, so no button renders at all.
     expect(view.queryAllByRole('button')).toHaveLength(0)
   })
@@ -450,7 +454,7 @@ describe('composer stats pills', () => {
       tokenUsage: USAGE,
       sessionStats: sessionStats({ turns: 10, steps: 89 }),
     })} />)
-    expect(view.getByText('10 turns 89 steps')).toBeTruthy()
+    expect(view.container.querySelector('[data-composer-stat="activity"]')?.textContent).toBe('10 turns 89 steps·—·—')
   })
 
   it('treats a defined zero-count projection as empty, not as fallback', () => {
@@ -472,7 +476,7 @@ describe('composer stats pills', () => {
       tokenUsage: { uncachedInputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
       sessionStats: sessionStats({ turns: 1, steps: 1 }),
     })} />)
-    expect(view.container.textContent).toBe('1 turns 1 steps')
+    expect(view.container.textContent).toBe('1 turns 1 steps·—·—')
     expect(view.queryAllByRole('button')).toHaveLength(0)
   })
 
@@ -484,29 +488,47 @@ describe('composer stats pills', () => {
       tokenUsage: USAGE,
       sessionStats: sessionStats({ turns: 7, steps: 44 }),
     })} />)
-    expect(view.getByText('7 turns 44 steps')).toBeTruthy()
+    expect(view.container.querySelector('[data-composer-stat="activity"]')?.textContent).toBe('7 turns 44 steps·—·—')
   })
 
   it('renders whole-log speed and dialog figures from the projection, not the loaded window', () => {
     // The 加载更早 hazard beyond counts: the pill's speed segment and the
     // dialog's time split, TTFT, and throughput must not grow per loaded page
     // either. An untimed 1-node window renders the projection's whole-log figures.
+    // Stream time (3.0s of decode) and wall-clock answer time (4.6s including
+    // TTFT) differ, so the two speeds land on different numbers: 20 vs 13 tok/s.
     const { source } = makeSource({ nodes: [assistant(1, 1)] })
     const view = render(<StatsPills {...props(source, {
       tokenUsage: USAGE,
       sessionStats: sessionStats({
         turns: 200, steps: 200, llmMs: 100_000, toolMs: 62_000,
-        ttftMs: 1_600, ttftSteps: 2, decodeMs: 3_000, decodeTokens: 60,
+        ttftMs: 1_600, ttftSteps: 2, decodeMs: 3_000, decodeTokens: 60, answerMs: 4_600,
       }),
     })} />)
     const timePill = view.getAllByRole('button')[0]!
-    expect(timePill.textContent).toBe('200 turns 200 steps·20 tok/s')
+    expect(timePill.textContent).toBe('200 turns 200 steps·Decode 20 tok/s·Answer 13 tok/s')
     fireEvent.click(timePill)
     const dialog = view.getByRole('dialog')
     expect(dialog.textContent).toContain('LLM time1m40s')
     expect(dialog.textContent).toContain('Tool time1m2s')
     expect(dialog.textContent).toContain('Avg time to first token (TTFT)0.8s')
-    expect(dialog.textContent).toContain('Tokens per second (TPS)20 tok/s')
+    expect(dialog.textContent).toContain('Decode speed (TPS)Decode 20 tok/s')
+    expect(dialog.textContent).toContain('Answer speed (TPS)Answer 13 tok/s')
+  })
+
+  it('shows an honest dash when whole-answer time is missing', () => {
+    const { source } = makeSource({ nodes: [assistant(1, 1)] })
+    const view = render(<StatsPills {...props(source, {
+      tokenUsage: USAGE,
+      sessionStats: sessionStats({ turns: 1, steps: 1, decodeMs: 3_000, decodeTokens: 60 }),
+    })} />)
+    const timePill = view.getAllByRole('button')[0]!
+    // Decode speed exists (60 tokens over 3.0s of streaming); the answer
+    // segment carries the honest dash, not an omission.
+    expect(timePill.textContent).toBe('1 turns 1 steps·Decode 20 tok/s·—')
+    fireEvent.click(timePill)
+    const dialog = view.getByRole('dialog')
+    expect(dialog.textContent).toContain('Answer speed (TPS)—')
   })
 
   it('omits the cache-hit segment when nothing was billed on the input side', () => {

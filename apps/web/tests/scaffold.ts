@@ -79,7 +79,6 @@ import {
   type SessionHeader,
 } from '@deepseek-ai/dsh-session'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
-import type { WebEntryUrl } from '@deepseek-ai/dsh-host-webserver'
 // Empty type imports carry the webApp/agents Context merges.
 import type {} from '@deepseek-ai/dsh-web-app'
 import type {} from '@deepseek-ai/dsh-agent'
@@ -844,18 +843,6 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
     await mountRootInclude(ctx, rootConfig, readProfilePatches('dsh', profileContext))
     await ctx.loader.await()
     await auditStartupEntries(ctx, 'web e2e scaffold')
-    const advertised = new URL(ctx.webApp.getAdvertisedUrl())
-    const entries: WebEntryUrl[] = []
-    ctx.emit(ctx.webServer, 'webserver/entry-url', advertised.href, entries)
-    const tokenEntries = entries.filter((entry) => {
-      const url = new URL(entry.url)
-      return url.origin === advertised.origin && url.pathname === advertised.pathname
-        && url.searchParams.getAll('token').length === 1 && Boolean(url.searchParams.get('token'))
-    })
-    if (tokenEntries.length !== 1) {
-      throw new Error('web e2e scaffold: expected one Token provider login URL for this application')
-    }
-    const startupLoginUrl = new URL(tokenEntries[0]!.url)
     if (options.developerTools !== undefined) {
       await ctx.settings.update('ui-settings', { enabled: options.developerTools })
     }
@@ -939,21 +926,20 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
       publicProxy.setTarget(port)
       baseUrl = `http://${publicHost}:${String(publicProxy.port)}${publicPrefix}`
     }
-    const browserLoginUrl = new URL(baseUrl)
-    browserLoginUrl.search = startupLoginUrl.search
-    authenticatedUrl = browserLoginUrl.href
-    // Chromium resolves *.localhost itself; Node may not. Both scaffold
-    // listeners bind loopback, including the optional prefix proxy.
-    const loginUrl = new URL(authenticatedUrl)
-    loginUrl.hostname = '127.0.0.1'
-    const login = await fetch(loginUrl, { redirect: 'manual' })
-    const setCookie = login.headers.get('set-cookie')
-    if (login.status !== 303 || login.headers.get('location') !== './' || setCookie === null) {
-      throw new Error('web e2e scaffold: browser token exchange did not return its session cookie')
-    }
-    cookieHeader = setCookie.split(';', 1)[0] ?? ''
-    if (cookieHeader.length === 0) {
-      throw new Error('web e2e scaffold: browser token exchange returned an empty session cookie')
+    // Local-first admission: the Host serves its page to the Operator that can
+    // reach this listener, so no launch token, exchange, or Cookie exists. The
+    // browser URL is the plain root, and the Host headers name loopback the way
+    // a browser on this machine does.
+    authenticatedUrl = baseUrl
+    const loopback = new URL(baseUrl)
+    loopback.hostname = '127.0.0.1'
+    cookieHeader = ''
+    for (const path of ['/', '/index.html']) {
+      const reached = await fetch(new URL(path, loopback))
+      if (reached.status !== 200) {
+        throw new Error(`web e2e scaffold: the local page answered ${String(reached.status)} instead of 200`)
+      }
+      await reached.arrayBuffer()
     }
   } catch (error) {
     if (process.cwd() !== originalCwd) process.chdir(originalCwd)

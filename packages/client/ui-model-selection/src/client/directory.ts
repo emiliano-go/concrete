@@ -170,7 +170,11 @@ export class ModelDirectory {
       : undefined
     const intended = projected?.next ?? defaultSelection
     const reasoning = intended === undefined ? undefined : this.catalog.reasoningFor(intended)
-    const effort = intended?.reasoningEffort ?? reasoning?.defaultEffort
+    // Without advertised reasoning metadata there is no effort to caption,
+    // even when a saved Session projection still carries a stale effort id.
+    const effort = reasoning === undefined
+      ? undefined
+      : intended?.reasoningEffort ?? reasoning.defaultEffort
     const retainedEffort = effort === undefined ? undefined
       : reasoning?.efforts.find(level => level.id === effort)?.name ?? effort
     if (catalog.status !== 'ready' || catalog.value === null || projected === undefined) {

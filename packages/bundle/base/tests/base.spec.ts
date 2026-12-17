@@ -45,6 +45,28 @@ describe('dsh-base bundle', () => {
       name: '@deepseek-ai/dsh-web-search-deepseek', config: { apiKeyEnv: 'DEEPSEEK_API_KEY' },
     })
     expect(rows.find(row => row.id === 'tool-web')?.config).toMatchObject({ fetch: true })
+    // REBAR is the only shipped model route and the shipped default selection:
+    // keyless on loopback (no apiKeyEnv), and the DeepSeek adapters ship
+    // unmounted — a deployment re-enables one in its own patch layer.
+    expect(rows.find(row => row.id === 'agent-default-model')?.config).toEqual({ provider: 'rebar', model: 'rebar' })
+    expect(rows.find(row => row.id === 'llm-pi-ai')?.config).toEqual({
+      providers: {
+        rebar: {
+          api: 'openai-completions',
+          baseURL: 'http://127.0.0.1:8791/v1',
+          displayName: 'Rebar',
+          headers: { Authorization: 'Bearer rebar' },
+          models: [{
+            id: 'rebar',
+            displayName: 'Rebar',
+            contextWindow: 8192,
+            maxTokens: 4096,
+          }],
+        },
+      },
+    })
+    expect(rows.find(row => row.id === 'llm-deepseek')?.disabled).toBe(true)
+    expect(rows.find(row => row.id === 'llm-deepseek-account')?.disabled).toBe(true)
     expect(manifest.dependencies).not.toHaveProperty('@deepseek-ai/dsh-subagent-codex')
     expect(manifest.dependencies).not.toHaveProperty('@deepseek-ai/dsh-subagent-claude-code')
     expect(manifest.dependencies).toHaveProperty('@deepseek-ai/dsh-web-fetch-http')

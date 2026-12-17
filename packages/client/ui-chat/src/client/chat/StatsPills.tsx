@@ -4,7 +4,7 @@
 // token totals, and click-open dialogs. Settled-node identity prevents
 // stream-delta updates from rerendering the pills.
 
-import { memo, useMemo, type ReactNode } from 'react'
+import { Fragment, memo, useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconDatabaseOutlineRegular, IconGaugeOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { UseProjection } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -36,6 +36,8 @@ interface WindowStats {
   decodeMs: number
   /** Summed output tokens over the same decode-timed steps. */
   decodeTokens: number
+  /** Summed whole-answer wall time (step/start → assistant/message) over the same steps. */
+  answerMs: number
 }
 
 /**
@@ -59,6 +61,7 @@ export function deriveStats(nodes: ChatSnapshot['legacy']['nodes']): WindowStats
   let ttftSteps = 0
   let decodeMs = 0
   let decodeTokens = 0
+  let answerMs = 0
   for (const node of nodes) {
     if (node.kind === 'tool-result') {
       if (node.callTime !== null) toolMs += Math.max(0, node.time - node.callTime)
@@ -78,9 +81,12 @@ export function deriveStats(nodes: ChatSnapshot['legacy']['nodes']): WindowStats
     if (reading.decodeMs !== null && reading.outputTokens !== null) {
       decodeMs += reading.decodeMs
       decodeTokens += reading.outputTokens
+      if (node.timing !== undefined && node.timing.stepStartTime !== null) {
+        answerMs += Math.max(0, node.timing.completedTime - node.timing.stepStartTime)
+      }
     }
   }
-  return { turns: turns.size, steps, llmMs, toolMs, ttftMs, ttftSteps, decodeMs, decodeTokens }
+  return { turns: turns.size, steps, llmMs, toolMs, ttftMs, ttftSteps, decodeMs, decodeTokens, answerMs }
 }
 
 /**
@@ -144,19 +150,15 @@ function exactCount(value: number, t: Translate): string {
   return t('message.turnUsage.count', { count: formatExactTokens(value, t) })
 }
 
-/** One or two reading segments, visually joined by a separator glyph. */
-function reading(first: string, second: string | null): Pick<PillContent, 'label' | 'text'> {
-  if (second === null) return { label: first, text: first }
-  return {
-    label: (
-      <>
-        {first}
-        <span className={css.sep} aria-hidden>·</span>
-        {second}
-      </>
-    ),
-    text: `${first} · ${second}`,
-  }
+/** Reading segments, visually joined by a separator glyph; nulls drop out. */
+function reading(...parts: (string | null)[]): Pick<PillContent, 'label' | 'text'> {
+  const present = parts.filter((part): part is string => part !== null)
+  const label: ReactNode[] = []
+  present.forEach((part, i) => {
+    if (i > 0) label.push(<span key={`sep-${i}`} className={css.sep} aria-hidden>·</span>)
+    label.push(<Fragment key={i}>{part}</Fragment>)
+  })
+  return { label: <>{label}</>, text: present.join(' · ') }
 }
 
 // Every figure rides the durable sessionStats projection, so paging and
@@ -170,8 +172,14 @@ function useSessionStats(useChat: StatPillProps['useChat'], useProjection: UsePr
 }
 
 function decodeSpeed(stats: WindowStats, t: Translate): string {
-  return t('message.tokensPerSecond', {
+  return t('message.stats.decodeTokensPerSecond', {
     tps: formatTokensPerSecond(stats.decodeTokens / (stats.decodeMs / 1_000)),
+  })
+}
+
+function answerSpeed(stats: WindowStats, t: Translate): string {
+  return t('message.stats.answerTokensPerSecond', {
+    tps: formatTokensPerSecond(stats.decodeTokens / (stats.answerMs / 1_000)),
   })
 }
 
@@ -245,21 +253,27 @@ function DialogPill({ stat, icon, label, text, title, titleValue, children }: Pi
 }
 
 /**
- * Turn and step counts with whole-session speed, opening the time and speed
- * dialog; Compact keeps only the speed reading.
+ * Turn and step counts with whole-session decode speed (engine streaming,
+ * after the first token) and answer speed (wall clock, including time to
+ * first token), opening the time and speed dialog; Compact keeps the two
+ * speed readings.
  */
 export const ActivityPill = memo(function ActivityPill({ useChat, useProjection, usePerformanceUsage, t }: StatPillProps) {
   const mode = usePerformanceUsage(value => value)
   const stats = useSessionStats(useChat, useProjection)
-  const speed = stats.decodeMs > 0 ? decodeSpeed(stats, t) : null
+  const decode = stats.decodeMs > 0 ? decodeSpeed(stats, t) : null
+  const answer = stats.answerMs > 0 ? answerSpeed(stats, t) : null
+  const hasSpeed = decode !== null || answer !== null
+  const decodeText = decode ?? '—'
+  const answerText = answer ?? '—'
   const icon = <IconGaugeOutlineRegular />
-  if (mode === 'compact') return speed === null ? null : <PlainPill stat="activity" icon={icon} {...reading(speed, null)} />
+  if (mode === 'compact') return hasSpeed ? <PlainPill stat="activity" icon={icon} {...reading(decodeText, answerText)} /> : null
   if (stats.steps === 0) return null
   const counts = t('stats.counts', { turns: stats.turns, steps: stats.steps })
-  const content: PillContent = { stat: 'activity', icon, ...reading(counts, speed) }
+  const content: PillContent = { stat: 'activity', icon, ...reading(counts, decodeText, answerText) }
   // A window without one timed figure has no dialog rows to show, so the pill
   // stays a plain reading instead of a button opening an empty dialog.
-  if (stats.llmMs <= 0 && stats.toolMs <= 0 && stats.ttftSteps <= 0 && speed === null) return <PlainPill {...content} />
+  if (stats.llmMs <= 0 && stats.toolMs <= 0 && stats.ttftSteps <= 0 && !hasSpeed) return <PlainPill {...content} />
   return (
     // The counts head the dialog, so a cut-off reading stays complete once the dialog opens.
     <DialogPill {...content} title={t('stats.dialog.title')} titleValue={counts}>
@@ -282,10 +296,12 @@ export const ActivityPill = memo(function ActivityPill({ useChat, useProjection,
             <dd>{formatDuration(stats.ttftMs / stats.ttftSteps, t)}</dd>
           </>
         )}
-        {speed !== null && (
+        {hasSpeed && (
           <>
-            <dt>{t('stats.dialog.speed')}</dt>
-            <dd>{speed}</dd>
+            <dt>{t('stats.dialog.decodeSpeed')}</dt>
+            <dd>{decodeText}</dd>
+            <dt>{t('stats.dialog.answerSpeed')}</dt>
+            <dd>{answerText}</dd>
           </>
         )}
       </dl>

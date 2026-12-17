@@ -31,7 +31,12 @@ export function PagesMath({ tool }: { tool: MathTool }) {
         <span>{MATH_GROUP_TITLE}</span>
       </div>
 
-      <h1 className={css.h1}>{words(tool.name)}</h1>
+      <div className={css.pageHead}>
+        <div>
+          <h1 className={css.h1}>{words(tool.name)}</h1>
+          <p className={css.pageSub}>Arguments, contract, and behaviour of this math tool.</p>
+        </div>
+      </div>
 
       <SayIt sample={tool.example} />
 
@@ -49,7 +54,7 @@ export function PagesMath({ tool }: { tool: MathTool }) {
               </tr>
             </thead>
             <tbody>
-              {tool.args.map((arg) => (
+              {tool.args.map(arg => (
                 <tr key={arg.name}>
                   <td className={`${css.td} ${css.tdMain}`}>{arg.name}</td>
                   <td className={css.td}>{arg.required ? 'required' : 'optional'}</td>

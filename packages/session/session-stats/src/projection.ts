@@ -46,6 +46,8 @@ interface SessionStatsTotals {
   decodeMs: number
   /** Summed provider output tokens over the same steps. */
   decodeTokens: number
+  /** Summed answer wall time (`step/start` → `assistant/message`) over the same steps. */
+  answerMs: number
 }
 
 /**
@@ -72,6 +74,7 @@ const sessionStatsSchema = z.object({
   ttftSteps: z.number().int().nonnegative(),
   decodeMs: z.number().nonnegative(),
   decodeTokens: z.number().nonnegative(),
+  answerMs: z.number().nonnegative(),
 }).strict()
 
 /**
@@ -106,7 +109,7 @@ function usageOutputTokens(usage: unknown): number | null {
 /** The `sessionStats` unit registered on `ctx.sessionProjections` (exported for the unit spec). */
 export const sessionStatsProjectionDefinition = {
   key: 'sessionStats',
-  stateVersion: 1,
+  stateVersion: 2,
   stateSchema: sessionStatsStateSchema,
   init: () => ({
     turns: 0,
@@ -117,6 +120,7 @@ export const sessionStatsProjectionDefinition = {
     ttftSteps: 0,
     decodeMs: 0,
     decodeTokens: 0,
+    answerMs: 0,
     lastTurn: null,
     openStep: null,
     pendingCalls: {},
@@ -154,6 +158,7 @@ export const sessionStatsProjectionDefinition = {
           if (outputTokens !== null) {
             next.decodeMs += Math.max(0, event.time - firstToken)
             next.decodeTokens += outputTokens
+            next.answerMs += Math.max(0, event.time - open.startTime)
           }
         }
         return next
@@ -201,6 +206,7 @@ export const sessionStatsProjectionDefinition = {
       ttftSteps: state.ttftSteps,
       decodeMs: state.decodeMs,
       decodeTokens: state.decodeTokens,
+      answerMs: state.answerMs,
     }),
     summary: false,
   },

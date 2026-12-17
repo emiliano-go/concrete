@@ -23,7 +23,9 @@ export default defineConfig(({ env }) => {
   const packages = workspacePackageGlobs(globSync(['vendor/*/package.json', 'vendor/im/*/package.json', 'packages/*/*/package.json'], { cwd: import.meta.dirname }))
   return {
     workspace: [...packages, 'apps/cli', ...client ? [] : ['apps/desktop-host']],
-    entry: client ? '' : ['lib/types/{index,startup}.js'],
+    // Every host plugin entry of the web app bundle: the runtime, its flag
+    // provider, and the local Operator provider that replaces token minting.
+    entry: client ? '' : ['lib/types/{index,startup,local-operator}.js'],
     outDir: 'lib',
     format: ['esm'],
     platform: 'node',

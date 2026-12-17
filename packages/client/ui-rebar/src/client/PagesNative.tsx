@@ -6,6 +6,7 @@
  * Host sent them. If the Host sends nothing, the page says so.
  */
 import type { ReactNode } from 'react'
+import { IconDataOutlineRegular, IconPluginPinwheelOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useSource } from './sources.ts'
 import css from './Pages.module.css'
 
@@ -58,17 +59,44 @@ function fieldsOf(row: unknown): Array<[string, string]> {
   return pairs
 }
 
-function Cards({ rows }: { rows: readonly unknown[] }) {
+function badgeOf(row: unknown): string {
+  if (typeof row !== 'object' || row === null) return ''
+  const record = row as Record<string, unknown>
+  if (typeof record.enabled === 'boolean') return record.enabled ? 'enabled' : 'disabled'
+  if (typeof record.fiberPhase === 'string') return record.fiberPhase
+  return ''
+}
+
+function secondaryOf(row: unknown): string {
+  if (typeof row !== 'object' || row === null) return ''
+  const record = row as Record<string, unknown>
+  for (const key of ['moduleName', 'group', 'provider', 'description']) {
+    const value = text(record[key])
+    if (value !== '') return value
+  }
+  return ''
+}
+
+function Cards({ rows, name }: { rows: readonly unknown[]; name: string }) {
+  const icon = name === 'plugins'
+    ? <IconPluginPinwheelOutlineRegular size={18} />
+    : <IconDataOutlineRegular size={18} />
   return (
-    <div className={css.grid}>
+    <div className={css.toolGrid}>
       {rows.map((row, index) => (
-        <article key={index} className={css.card}>
-          <span className={css.cardName}>{nameOf(row, index)}</span>
-          <div className={css.kv}>
-            {fieldsOf(row).flatMap(([key, value]) => [
-              <div key={`${key}-name`} className={css.kvKey}>{key}</div>,
-              <div key={`${key}-value`} className={css.kvValue}>{value}</div>,
-            ])}
+        <article key={index} className={css.toolCard}>
+          <div className={css.toolTop}>
+            <span className={css.toolIcon} aria-hidden="true">{icon}</span>
+            <div className={css.toolTitleGroup}>
+              <h3 className={css.toolName}>{nameOf(row, index)}</h3>
+              {secondaryOf(row) === '' ? null : <span className={css.toolMeta}>{secondaryOf(row)}</span>}
+            </div>
+            {badgeOf(row) === '' ? null : <span className={css.toolBadge}>{badgeOf(row)}</span>}
+          </div>
+          <div className={css.toolChips}>
+            {fieldsOf(row).slice(0, 6).map(([key, value]) => (
+              <span key={key} className={css.chip}>{key}: {value}</span>
+            ))}
           </div>
         </article>
       ))}
@@ -89,10 +117,10 @@ function notice(status: string, reason: string): string {
   return 'Nothing here yet.'
 }
 
-function body(status: string, reason: string, rows: readonly unknown[]): ReactNode {
+function body(status: string, reason: string, rows: readonly unknown[], name: string): ReactNode {
   if (status !== 'ready') return <p className={css.empty}>{notice(status, reason)}</p>
   if (rows.length === 0) return <p className={css.empty}>{notice(status, reason)}</p>
-  return <Cards rows={rows} />
+  return <Cards rows={rows} name={name} />
 }
 
 /** One native surface as a page. */
@@ -106,11 +134,15 @@ export function PagesNative({
   const { rows, status, reason } = useSource(name)
   return (
     <div className={css.sheet}>
-      <h1 className={css.h1}>{heading}</h1>
-      <p className={css.hint}>
-        {rows.length === 1 ? '1 entry' : `${rows.length} entries`}, from the Host.
-      </p>
-      {body(status, reason, rows)}
+      <div className={css.pageHead}>
+        <div>
+          <h1 className={css.h1}>{heading}</h1>
+          <p className={css.pageSub}>
+            {rows.length === 1 ? '1 entry' : `${rows.length} entries`}, from the Host.
+          </p>
+        </div>
+      </div>
+      {body(status, reason, rows, name)}
     </div>
   )
 }

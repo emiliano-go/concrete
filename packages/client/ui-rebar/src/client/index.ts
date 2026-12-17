@@ -13,7 +13,9 @@ import type {} from '@deepseek-ai/dsh-api-remote-access/client'
 import type {} from '@deepseek-ai/dsh-schedule/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
 import { AutoWebChip } from './AutoWebChip.tsx'
 import { GateChip } from './GateChip.tsx'
@@ -21,13 +23,16 @@ import { MATH_SERVER_PREFIX, MATH_TOOLS, MathToolView } from './MathToolView.tsx
 import { RebarTools } from './RebarTools.tsx'
 import { RebarPages } from './RebarPages.tsx'
 import { RebarPagesChip } from './RebarPagesChip.tsx'
+import { DASHBOARD_PANEL_ID, registerSidebarToggle } from './pagesRoute.ts'
+import { DashboardIcon } from './DashboardIcon.tsx'
+import { RebarRouteSync, type RebarRouteSyncProps } from './RebarRouteSync.tsx'
 import { RebarTraceBody } from './RebarTraceBody.tsx'
 import { readCapabilities, readMeetings, readMemory, readTools } from './organ.ts'
 import { setSource, asRows, modelRows, pluginRows, unwrap } from './sources.ts'
 import { MermaidFence } from './MermaidFence.tsx'
 
 /** Required browser services: the slot registry, and the Host remotes it reads. */
-export const inject = ['slots', 'remote', 'remoteAccess', 'remote.schedule', 'remote.models', 'remote.pluginManager']
+export const inject = ['slots', 'remote', 'remoteAccess', 'remote.schedule', 'remote.models', 'remote.pluginManager', 'layout']
 
 /** The slot surface, as this plugin uses it. */
 interface SlotRegistry {
@@ -56,8 +61,10 @@ export function apply(ctx: ClientContext): void {
       id: `@deepseek-ai/dsh-client-ui-rebar/${lang}`,
     } as never, MermaidFence as never)), `ui-rebar: ${lang} fence`)
   }
-  ctx.effect(() => slots.inject('conversation.input.left', () => ctx.slots.register({
-    name: 'conversation.input.left',
+  // The gate belongs to the Turn that asked, so it rides that Turn's footer
+  // instead of the composer row, which stays reserved for input controls.
+  ctx.effect(() => slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
+    name: 'conversation.chat.turnTail',
     id: '@deepseek-ai/dsh-client-ui-rebar/gate',
     order: 5,
   } as never, GateChip as never)), 'ui-rebar: gate buttons')
@@ -71,13 +78,32 @@ export function apply(ctx: ClientContext): void {
     id: '@deepseek-ai/dsh-client-ui-rebar/tools',
     order: 20,
   } as never, RebarTools as never)), 'ui-rebar: tool picker')
-  // The page layer: a root-scoped surface above the frame, entered from the
-  // composer and left with Escape or the back button.
+  // The dashboard is a main panel, like Plugins and Automation tasks: it sits
+  // in the chat space and keeps the sidebar beside it.
+  ctx.effect(() => slots.inject('main', () => ctx.slots.register({
+    name: 'main',
+    key: DASHBOARD_PANEL_ID,
+  } as never, RebarPages as never)), 'ui-rebar: dashboard panel')
+  ctx.effect(() => slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist',
+    id: DASHBOARD_PANEL_ID,
+    order: -10,
+    label: () => 'Dashboard',
+  } as never, DashboardIcon as never)), 'ui-rebar: dashboard panel entry')
   ctx.effect(() => slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay',
-    id: '@deepseek-ai/dsh-client-ui-rebar/pages',
+    id: '@deepseek-ai/dsh-client-ui-rebar/route-sync',
     order: 40,
-  } as never, RebarPages as never)), 'ui-rebar: page layer')
+    inject: (): RebarRouteSyncProps => ({
+      layout: {
+        selectPanel: (panelId) => {
+          ctx.layout.selectPanel(panelId === null ? null : panelId as never)
+        },
+        activePanelId: () => ctx.layout.panelInfo.getSnapshot().activePanelId,
+        subscribePanel: listener => ctx.layout.panelInfo.subscribe(listener),
+      },
+    }),
+  } as never, RebarRouteSync as never)), 'ui-rebar: dashboard routing')
   // The Host's own surfaces, which the pages read. A page never asks a model
   // anything: where a surface needs an access scope, the reader is published
   // while that scope is open and withdrawn when it closes.
@@ -114,4 +140,6 @@ export function apply(ctx: ClientContext): void {
     id: '@deepseek-ai/dsh-client-ui-rebar/pages-chip',
     order: 30,
   } as never, RebarPagesChip as never)), 'ui-rebar: pages chip')
+  // The dashboard mounts collapsed to the rail when present; wire that toggle.
+  registerSidebarToggle(() => { ctx.layout.toggleSidebar() })
 }

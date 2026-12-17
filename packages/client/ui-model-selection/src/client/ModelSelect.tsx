@@ -154,7 +154,7 @@ export function ModelSelect(
   const effortLabel = currentChoice === undefined
     ? undefined
     : reasoning === undefined
-      ? state.retainedEffort
+      ? undefined
       : effectiveEffort === undefined
         ? t('effort.providerDefault')
         : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort

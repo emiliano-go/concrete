@@ -60,8 +60,8 @@ it('keeps account model-listing diagnostics on stderr during API-key session cre
     const configPath = join(cwd, 'catalog.patch.yml')
     await writeFile(configPath, JSON.stringify([
       { id: 'deepseek-account', config: { platformOrigin: origin, inferenceOrigin: origin, allowLoopbackHttp: true } },
-      { id: 'llm-deepseek-account', config: { baseURL: `${origin}/anthropic` } },
-      { id: 'llm-deepseek', config: { baseURL: `${origin}/anthropic`, models: [{ id: 'fixture-api-key-model' }] } },
+      { id: 'llm-deepseek-account', disabled: false, config: { baseURL: `${origin}/anthropic` } },
+      { id: 'llm-deepseek', disabled: false, config: { baseURL: `${origin}/anthropic`, models: [{ id: 'fixture-api-key-model' }] } },
       // Catalog discovery requires the account service to have loaded the stored grant.
       {
         id: 'acp', inject: ['acpAppStartup', 'deepseekAccount'],
@@ -124,7 +124,7 @@ it('keeps MCP resource-listing diagnostics off stdout for a tools-only client se
   try {
     const configPath = join(cwd, 'mcp.patch.yml')
     await writeFile(configPath, JSON.stringify([
-      { id: 'llm-deepseek', config: { baseURL: llm.baseURL, models: [{ id: 'fixture-api-key-model' }] } },
+      { id: 'llm-deepseek', disabled: false, config: { baseURL: llm.baseURL, models: [{ id: 'fixture-api-key-model' }] } },
       { id: 'acp', config: { provider: 'deepseek-official', model: 'fixture-api-key-model' } },
       { id: 'session-persistence-jsonl', config: { root: join(cwd, 'sessions'), compression: 'none' } },
     ]) + '\n')

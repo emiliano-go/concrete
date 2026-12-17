@@ -23,38 +23,9 @@
       When the user's request maps to a registered tool, answer with the
       tool's action; when it does not, say plainly that no tool covers it.
 
-# The REBAR model as the default local provider: the OpenAI-compatible model
-# API on this machine (the REBAR engine serving the frame). The key resolves
-# from the environment per request; the model is the model's single route.
-# The decision trace rides the reasoning channel and the web plugin renders
-# it as a flowchart.
-- id: llm-pi-ai
-  config:
-    providers:
-      rebar:
-        api: openai-completions
-        baseURL: http://127.0.0.1:8791/v1
-        apiKeyEnv: REBAR_API_KEY
-        displayName: REBAR
-        # A turn on this route asks for thinking by default: the thinking is
-        # the pipeline's own trace, so a session that starts at Off shows the
-        # answer and throws away the only account of how it was reached.
-        reasoning: low
-        models:
-          - id: rebar
-            displayName: REBAR
-            contextWindow: 8192
-            maxTokens: 4096
-            # REBAR streams its whole decision pipeline on reasoning_content,
-            # so the route has to declare that it reasons. Without a declared
-            # effort map the harness reads the model as non-reasoning, offers
-            # no thinking level, and the trace never reaches a view. The organ
-            # accepts the effort field and ignores it: the pipeline is fixed.
-            reasoningEfforts:
-              off:
-              low: low
-              medium: medium
-              high: high
+# The REBAR model route (the shipped default, keyless on loopback) is
+# declared once by the base layer's `llm-pi-ai` row; the decision trace rides
+# the reasoning channel and the web plugin renders it as a flowchart.
 
 # Full-text session search is opt-in (the base row's `openAt: never`). This
 # restatement keeps the Web values on one ephemeral in-memory index; a
@@ -323,8 +294,13 @@
         # The listener's bind IP is accepted separately from this list.
         trustedHosts: !!js ctx.webStartup.trustedHosts
 
-    - id: authentication-token
-      name: '@deepseek-ai/dsh-host-authentication-token'
+    # Local-first surface: no browser or API token is minted. The Connection
+    # fence (loopback, the listener's bind literal, or --trusted-host) and the
+    # Operator Peer the Host serves pages as are the whole access boundary, so
+    # a first visit needs no launch URL and no Cookie. A token provider a later
+    # patch layer mounts still authenticates its own Cookies beside that Peer.
+    - id: local-operator
+      name: '@deepseek-ai/dsh-web-app/local-operator'
 
     # Raw Blob and ReadableStream uploads run independently of Connection's
     # RPC and generation service.
@@ -438,8 +414,11 @@
     - id: ui-settings-general
       name: '@deepseek-ai/dsh-client-ui-settings-general'
 
+    # Off with the token it signs: a remote browser login needs a minted
+    # credential, and this surface admits only its own machine for now.
     - id: remote-connection
       name: '@deepseek-ai/dsh-client-remote-connection'
+      disabled: true
 
     - id: ui-settings-models
       name: '@deepseek-ai/dsh-client-ui-settings-models'

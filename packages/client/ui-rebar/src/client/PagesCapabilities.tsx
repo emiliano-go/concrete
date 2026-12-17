@@ -31,7 +31,7 @@ function isCapability(row: unknown): row is OrganCapability {
  * @returns the shapes it declares true, or 'nothing declared'.
  */
 function shapes(answers: Readonly<Record<string, unknown>>): string {
-  const can = SHAPES.filter((shape) => answers[shape] === true)
+  const can = SHAPES.filter(shape => answers[shape] === true)
   return can.length === 0 ? 'nothing declared' : can.join(', ')
 }
 
@@ -92,22 +92,25 @@ function notice(status: string, reason: string): string {
 export function PagesCapabilities() {
   const { rows, status, reason } = useSource('capabilities')
   const caps = rows.filter(isCapability)
-  const declared = caps.filter((row) => row.declared).length
+  const declared = caps.filter(row => row.declared).length
   return (
     <div className={css.sheet}>
-      <h1 className={css.h1}>Capabilities</h1>
-      {status === 'ready' && caps.length > 0 ? (
-        <p className={css.hint}>
-          {caps.length === 1 ? '1 tool' : `${caps.length} tools`}, {declared} declared
-          rather than rendered from their fields. Each line below is the registry's
-          own sentence.
-        </p>
-      ) : null}
+      <div className={css.pageHead}>
+        <div>
+          <h1 className={css.h1}>Capabilities</h1>
+          {status === 'ready' && caps.length > 0 ? (
+            <p className={css.pageSub}>
+              {caps.length === 1 ? '1 tool' : `${caps.length} tools`}, {declared} declared
+              rather than rendered from their fields.
+            </p>
+          ) : null}
+        </div>
+      </div>
       {status !== 'ready' || caps.length === 0 ? (
         <p className={css.empty}>{notice(status, reason)}</p>
       ) : (
         <div className={css.grid}>
-          {caps.map((row) => <Capability key={row.tool} row={row} />)}
+          {caps.map(row => <Capability key={row.tool} row={row} />)}
         </div>
       )}
     </div>

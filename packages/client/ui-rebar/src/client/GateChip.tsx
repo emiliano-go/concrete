@@ -1,26 +1,27 @@
 /**
- * Gate buttons in the composer: the model's pending change needs one bare
+ * Gate buttons in the Turn footer: the model's pending change needs one bare
  * "confirm", and asking a person to type that word to approve something they
  * just asked for is a trap - the buttons exist in the trace already, but they
  * render inside the reasoning body, which stays collapsed until opened. A gate
  * nobody opens is a gate nobody presses.
  *
- * This reads the last few chat nodes for a ```rebar-trace fence that carries a
- * button affordance, then offers the same two answers in the composer, where
- * they are always in view. It owns no truth: it submits exactly the text the
- * model put in `send`, so a typed "confirm" and a pressed Confirm are the same
- * request.
+ * This reads the last few chat nodes of the Turn for a ```rebar-trace fence
+ * that carries a button affordance, then offers the same two answers under the
+ * message that asked, where they are always in view. It owns no truth: it
+ * submits exactly the text the model put in `send`, so a typed "confirm" and a
+ * pressed Confirm are the same request.
  */
 import { useCallback } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-// Type-only: pulls the ui-conversation SlotMap merge for the input.left seat
-// (inputActions) and the ui-chat SessionStandardProps merge (useChat).
+// Type-only: pulls the ui-conversation SessionStandardProps merge (inputActions)
+// and the ui-chat SessionStandardProps merge (useChat).
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import { useGateVanish } from './gateState.ts'
 import css from './GateChip.module.css'
 
-/** Full props of the composer gate chip. */
-export type GateChipProps = PropsRuntime<'conversation.input.left'>
+/** Full props of the Turn-footer gate chip. */
+export type GateChipProps = PropsRuntime<'conversation.chat.turnTail'>
 
 /** The model's fenced trace, wherever it sits inside a node. */
 const FENCE = /```rebar-trace[^\n]*\n([\s\S]*?)```/
@@ -66,7 +67,7 @@ function gatesOf(node: unknown): Gate[] {
   if (!Array.isArray(ui)) return []
   const gates: Gate[] = []
   for (const item of ui) {
-    const entry = item as { kind?: unknown, label?: unknown, send?: unknown }
+    const entry = item as { kind?: unknown; label?: unknown; send?: unknown }
     if (entry.kind !== 'button' || typeof entry.send !== 'string') continue
     gates.push({ label: typeof entry.label === 'string' ? entry.label : entry.send, send: entry.send })
   }
@@ -74,14 +75,26 @@ function gatesOf(node: unknown): Gate[] {
 }
 
 /**
- * Offer the model's own gate answers in the composer.
- * @param props - the session's input actions and its chat selector.
- * @returns the gate buttons, or null when the newest turn asks nothing.
+ * The Turn a chat node belongs to, read through its placement.
+ * @param node - a chat node, inspected as text so its shape need not be known.
+ * @returns the Turn number, or undefined for a node outside any Turn.
  */
-export function GateChip({ inputActions, useChat }: GateChipProps) {
+function turnOf(node: unknown): number | undefined {
+  const location = (node as { location?: { turn?: { turn?: number } } }).location
+  return location?.turn?.turn
+}
+
+/**
+ * Offer the model's own gate answers under the Turn that asked.
+ * @param props - the Turn being decorated, the session's input actions, and its chat selector.
+ * @returns the gate buttons, or null when this Turn asks nothing.
+ */
+export function GateChip({ turn, inputActions, useChat, useInput }: GateChipProps) {
   const gate = useChat((snapshot) => {
     const seen: unknown[] = []
-    for (const node of snapshot.nodes.values()) seen.push(node)
+    for (const node of snapshot.nodes.values()) {
+      if (turnOf(node) === turn.turn) seen.push(node)
+    }
     for (let i = seen.length - 1; i >= Math.max(0, seen.length - WINDOW); i -= 1) {
       for (const found of gatesOf(seen[i])) return `${found.label}|${found.send}`
     }
@@ -90,13 +103,15 @@ export function GateChip({ inputActions, useChat }: GateChipProps) {
     }
     return ''
   })
+  const draft = useInput(state => state.draft)
+  const { hidden, hide } = useGateVanish(String(turn.turn), draft)
   const press = useCallback((send: string) => {
-    if (inputActions === undefined) return
+    if (inputActions === undefined || !hide()) return
     inputActions.setDraft(send)
     queueMicrotask(() => { inputActions.submit() })
-  }, [inputActions])
+  }, [hide, inputActions])
 
-  if (gate === '') return null
+  if (gate === '' || hidden) return null
   const parts = gate.split('|')
   const send = parts[1] ?? ''
   const label = parts[0] ?? send

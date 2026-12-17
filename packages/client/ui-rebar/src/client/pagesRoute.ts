@@ -20,6 +20,9 @@ export type NativePage = (typeof NATIVE_PAGES)[number]
 /** One addressable page. */
 export type RebarRoute =
   | { readonly kind: 'hub' }
+  | { readonly kind: 'tools' }
+  | { readonly kind: 'canvas' }
+  | { readonly kind: 'connections' }
   | { readonly kind: 'calendar' }
   | { readonly kind: 'capabilities' }
   | { readonly kind: 'memory' }
@@ -31,6 +34,9 @@ export type RebarRoute =
 
 /** Prefix every rebar page shares. */
 export const REBAR_PREFIX = '/rebar'
+
+/** Main-panel key shared by the sidebar Dashboard entry and its page occupant. */
+export const DASHBOARD_PANEL_ID = 'rebar-dashboard'
 
 /** The segment that holds the organ's tracked tables, and one table per tool. */
 export const TRACKED_SEGMENT = 'tracked'
@@ -57,7 +63,7 @@ export function parseRoute(hash: string): RebarRoute | null {
   if (path !== REBAR_PREFIX && !path.startsWith(`${REBAR_PREFIX}/`)) return null
   const rest = path.slice(REBAR_PREFIX.length)
   if (rest === '' || rest === '/') return { kind: 'hub' }
-  const parts = rest.split('/').filter((part) => part !== '')
+  const parts = rest.split('/').filter(part => part !== '')
   if (parts.length === 2 && parts[0] === 'math') {
     return { kind: 'math', name: decodeURIComponent(parts[1] ?? '') }
   }
@@ -66,6 +72,9 @@ export function parseRoute(hash: string): RebarRoute | null {
   }
   if (parts.length !== 1) return { kind: 'missing', path }
   const only = parts[0] ?? ''
+  if (only === 'tools') return { kind: 'tools' }
+  if (only === 'canvas') return { kind: 'canvas' }
+  if (only === 'connections') return { kind: 'connections' }
   if (only === 'calendar') return { kind: 'calendar' }
   if (only === 'capabilities') return { kind: 'capabilities' }
   if (only === 'memory') return { kind: 'memory' }
@@ -82,6 +91,9 @@ export function parseRoute(hash: string): RebarRoute | null {
 export function routeHash(route: RebarRoute): string {
   switch (route.kind) {
     case 'hub': return `#${REBAR_PREFIX}`
+    case 'tools': return `#${REBAR_PREFIX}/tools`
+    case 'canvas': return `#${REBAR_PREFIX}/canvas`
+    case 'connections': return `#${REBAR_PREFIX}/connections`
     case 'calendar': return `#${REBAR_PREFIX}/calendar`
     case 'capabilities': return `#${REBAR_PREFIX}/capabilities`
     case 'memory': return `#${REBAR_PREFIX}/memory`
@@ -135,6 +147,39 @@ export function openPage(route: RebarRoute): void {
  * Clearing the hash with `replaceState` keeps the URL tidy (no trailing `#`)
  * and, unlike `history.back`, does not depend on how the reader arrived here.
  */
+let sidebarToggle: (() => void) | null = null
+let sidebarWasCollapsed: boolean | null = null
+let pagesDepth = 0
+
+/** Wire the layout service's sidebar toggle into the page layer. */
+export function registerSidebarToggle(fn: () => void): void {
+  sidebarToggle = fn
+}
+
+function sidebarCollapsedNow(): boolean {
+  return document.querySelector('[data-sidebar-collapsed]') !== null
+}
+
+/**
+ * Entering any rebar page replaces the chat view and collapses the sidebar
+ * to its rail, remembering whether it was open so leaving restores it.
+ */
+export function enterPages(): void {
+  pagesDepth += 1
+  if (pagesDepth > 1 || sidebarWasCollapsed !== null || !sidebarToggle) return
+  sidebarWasCollapsed = sidebarCollapsedNow()
+  if (!sidebarWasCollapsed) sidebarToggle()
+}
+
+/** Leaving the last rebar page restores the sidebar as it was found. */
+export function exitPages(): void {
+  pagesDepth = Math.max(0, pagesDepth - 1)
+  if (pagesDepth > 0 || sidebarWasCollapsed === null) return
+  const was = sidebarWasCollapsed
+  sidebarWasCollapsed = null
+  if (!was && sidebarToggle && sidebarCollapsedNow()) sidebarToggle()
+}
+
 export function closePage(): void {
   history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
   window.dispatchEvent(new Event(ROUTE_EVENT))
@@ -147,15 +192,21 @@ export function closePage(): void {
 export function useRebarRoute(): RebarRoute | null {
   const [route, setRoute] = useState<RebarRoute | null>(() => parseRoute(window.location.hash))
   useEffect(() => {
-    const sync = (): void => {
-      setRoute(parseRoute(window.location.hash))
-    }
-    window.addEventListener('hashchange', sync)
-    window.addEventListener(ROUTE_EVENT, sync)
-    return () => {
-      window.removeEventListener('hashchange', sync)
-      window.removeEventListener(ROUTE_EVENT, sync)
-    }
+    return subscribeRebarRoute(() => { setRoute(parseRoute(window.location.hash)) })
   }, [])
   return route
+}
+
+/**
+ * Listen for address changes made by navigation or by the route helpers.
+ * @param listener - called after the hash may have changed.
+ * @returns a disposer that removes both listeners.
+ */
+export function subscribeRebarRoute(listener: () => void): () => void {
+  window.addEventListener('hashchange', listener)
+  window.addEventListener(ROUTE_EVENT, listener)
+  return () => {
+    window.removeEventListener('hashchange', listener)
+    window.removeEventListener(ROUTE_EVENT, listener)
+  }
 }

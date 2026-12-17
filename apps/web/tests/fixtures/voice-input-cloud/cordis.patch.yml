@@ -8,6 +8,7 @@
     inferenceOrigin: "{{origin}}"
     allowLoopbackHttp: true
 - id: llm-deepseek-account
+  disabled: false
   config:
     baseURL: "{{origin}}/anthropic"
 - id: ui-settings-account

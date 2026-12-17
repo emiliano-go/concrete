@@ -86,9 +86,11 @@ function selectionOf(state: ModelDirectoryState, id: string): ModelSelection | u
     for (const model of group.models) {
       if (rowId(group.id, model.id) !== id) continue
       const sameRoute = state.current?.provider === group.id && state.current.model === model.id
-      const reasoningEffort = sameRoute
-        ? state.current?.reasoningEffort ?? model.reasoning?.defaultEffort
-        : model.reasoning?.defaultEffort
+      const reasoningEffort = model.reasoning === undefined
+        ? undefined
+        : sameRoute
+          ? state.current?.reasoningEffort ?? model.reasoning.defaultEffort
+          : model.reasoning.defaultEffort
       return {
         provider: group.id,
         model: model.id,

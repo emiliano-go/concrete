@@ -128,7 +128,7 @@ function DayCell({
       onClick={() => { onPick(day) }}
     >
       <span className={css.calDay}>{Number(day.slice(8))}</span>
-      {chips.shown.map((task) => (
+      {chips.shown.map(task => (
         <span key={task.key} className={css.calEvent}>
           {task.clock} {task.title}
         </span>
@@ -144,7 +144,7 @@ function DayList({ tasks }: { readonly tasks: readonly Task[] }) {
   }
   return (
     <ul className={css.events}>
-      {tasks.map((task) => (
+      {tasks.map(task => (
         <li key={task.key} className={css.event}>
           <span className={css.eventWhen}>{task.clock}</span>
           <span className={css.eventMain}>
@@ -174,7 +174,7 @@ function Month({ tasks, today }: { readonly tasks: readonly Task[]; readonly tod
   const weeks = monthGrid(month)
   const chosenTasks = byDay.get(chosen) ?? []
   return (
-    <>
+    <div className={css.calPanel}>
       <div className={css.calBar}>
         <span className={css.calTitle}>{monthTitle(month)}</span>
         <span className={css.spacer} />
@@ -183,13 +183,13 @@ function Month({ tasks, today }: { readonly tasks: readonly Task[]; readonly tod
         <button type="button" className={css.calStep} onClick={() => { setMonth(shiftMonth(month, 1)) }} aria-label="Next month">Next</button>
       </div>
       <div className={css.calHead}>
-        {WEEKDAYS.map((name) => (
+        {WEEKDAYS.map(name => (
           <span key={name} className={css.calHeadCell}>{name}</span>
         ))}
       </div>
       <div className={css.calGrid}>
-        {weeks.map((week) => (
-          week.map((day) => (
+        {weeks.map(week => (
+          week.map(day => (
             <DayCell
               key={day}
               day={day}
@@ -209,7 +209,7 @@ function Month({ tasks, today }: { readonly tasks: readonly Task[]; readonly tod
         </header>
         <DayList tasks={chosenTasks} />
       </section>
-    </>
+    </div>
   )
 }
 
@@ -231,10 +231,26 @@ export function PagesCalendar() {
   })
   return (
     <div className={css.sheet}>
-      <h1 className={css.h1}>Calendar</h1>
-      <p className={css.hint}>
-        {entriesText(tasks.length)} from the Host. Times in your time zone.
-      </p>
+      <div className={css.pageHead}>
+        <div>
+          <h1 className={css.h1}>Calendar</h1>
+          <p className={css.pageSub}>{entriesText(tasks.length)} from the Host. Times in your time zone.</p>
+        </div>
+      </div>
+      <div className={css.stats}>
+        <div className={css.stat}>
+          <span className={css.statValue}>{tasks.length}</span>
+          <span className={css.statLabel}>Scheduled entries</span>
+        </div>
+        <div className={css.stat}>
+          <span className={css.statValue}>{tasks.filter(task => task.day === today).length}</span>
+          <span className={css.statLabel}>Today</span>
+        </div>
+        <div className={css.stat}>
+          <span className={css.statValue}>{new Set(tasks.map(task => task.day)).size}</span>
+          <span className={css.statLabel}>Days with entries</span>
+        </div>
+      </div>
       {status === 'ready' ? <Month tasks={tasks} today={today} /> : <p className={css.empty}>{notice(status, reason)}</p>}
     </div>
   )

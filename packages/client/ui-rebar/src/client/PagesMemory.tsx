@@ -66,7 +66,7 @@ function metaOf(item: OrganMemoryItem): string {
   const cited = item.evidence.length === 0
     ? ''
     : countText(item.evidence.length, '1 source', 'sources')
-  return [system, item.type, confidence, cited].filter((part) => part !== '').join(' · ')
+  return [system, item.type, confidence, cited].filter(part => part !== '').join(' · ')
 }
 
 /** One remembered claim, in the store's own words. */
@@ -94,7 +94,12 @@ export function PagesMemory() {
       : 'Reading what the organ remembers.'
     return (
       <div className={css.sheet}>
-        <h1 className={css.h1}>Memory</h1>
+        <div className={css.pageHead}>
+          <div>
+            <h1 className={css.h1}>Memory</h1>
+            <p className={css.pageSub}>What the organ remembers, across its four systems.</p>
+          </div>
+        </div>
         <p className={css.empty}>{notice}</p>
       </div>
     )
@@ -102,7 +107,12 @@ export function PagesMemory() {
   if (answer === null) {
     return (
       <div className={css.sheet}>
-        <h1 className={css.h1}>Memory</h1>
+        <div className={css.pageHead}>
+          <div>
+            <h1 className={css.h1}>Memory</h1>
+            <p className={css.pageSub}>What the organ remembers, across its four systems.</p>
+          </div>
+        </div>
         <p className={css.empty}>The organ answered with no memory in it.</p>
       </div>
     )
@@ -110,7 +120,12 @@ export function PagesMemory() {
   if (answer.error !== '') {
     return (
       <div className={css.sheet}>
-        <h1 className={css.h1}>Memory</h1>
+        <div className={css.pageHead}>
+          <div>
+            <h1 className={css.h1}>Memory</h1>
+            <p className={css.pageSub}>What the organ remembers, across its four systems.</p>
+          </div>
+        </div>
         <p className={css.empty}>{answer.error}</p>
         {answer.store === '' ? null : <p className={css.hint}>{answer.store}</p>}
       </div>
@@ -125,7 +140,7 @@ export function PagesMemory() {
     else list.push(item)
   }
   const systems = [...SYSTEMS as readonly string[], OUTSIDE].filter(
-    (system) => system !== OUTSIDE || bySystem.has(OUTSIDE),
+    system => system !== OUTSIDE || bySystem.has(OUTSIDE),
   )
   const aside = answer.past === 0
     ? ''
@@ -133,12 +148,30 @@ export function PagesMemory() {
 
   return (
     <div className={css.sheet}>
-      <h1 className={css.h1}>Memory</h1>
-      <p className={css.hint}>
-        {countText(answer.total, '1 remembered thing', 'remembered things')}
-        {answer.store === '' ? '' : ` · ${answer.store}`}
-        {aside === '' ? '' : ` · ${aside}`}
-      </p>
+      <div className={css.pageHead}>
+        <div>
+          <h1 className={css.h1}>Memory</h1>
+          <p className={css.pageSub}>
+            {countText(answer.total, '1 remembered thing', 'remembered things')}
+            {answer.store === '' ? '' : ` · ${answer.store}`}
+            {aside === '' ? '' : ` · ${aside}`}
+          </p>
+        </div>
+      </div>
+      <div className={css.stats}>
+        <div className={css.stat}>
+          <span className={css.statValue}>{answer.total}</span>
+          <span className={css.statLabel}>Remembered</span>
+        </div>
+        <div className={css.stat}>
+          <span className={css.statValue}>{answer.past}</span>
+          <span className={css.statLabel}>Set aside</span>
+        </div>
+        <div className={css.stat}>
+          <span className={css.statValue}>{SYSTEMS.filter(system => (answer.classes[system] ?? 0) > 0).length}</span>
+          <span className={css.statLabel}>Active systems</span>
+        </div>
+      </div>
       {answer.items.length === 0
         ? <p className={css.empty}>Nothing is remembered yet.</p>
         : null}

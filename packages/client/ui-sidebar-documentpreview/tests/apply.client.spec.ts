@@ -13,6 +13,7 @@ import type { SyncedConfigValues } from '@deepseek-ai/dsh-client-config/types'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { sessionFileAddress } from '@deepseek-ai/dsh-util-workspace-path'
 import { SidebarRightTabRegistry } from '@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-registry.ts'
 import { TEXTPREVIEW_ID, TEXTPREVIEW_KIND } from '../src/client/definition.ts'
 import { apply, inject } from '../src/client/index.ts'
@@ -90,6 +91,23 @@ async function boot(values: SyncedConfigValues = { office: OFFICE_DEFAULTS, exce
 }
 
 describe('ui-sidebar-documentpreview apply', () => {
+  it('claims the exact chat link address that failed live (diagnostic)', async () => {
+    const { tabs } = await boot()
+    const session = 'session-306041de-e6d9-4e4a-a76d-97a0bb1b5779'
+    const file = '/home/eclipse/Documents/showcase/rebar-showcase-prompts.md'
+    const live = `dsh-resource://file/session/${session}/${file}`
+    const absolute = sessionFileAddress(session, file)
+    const relative = sessionFileAddress(session, 'rebar-showcase-prompts.md')
+    const claim = (address: string): string => {
+      try { return `ok:${tabs.claim(address).kind}` } catch (error) { return (error as Error).message }
+    }
+    console.log('DIAG ' + JSON.stringify({
+      live, absolute, relative,
+      liveClaim: claim(live), absoluteClaim: claim(absolute), relativeClaim: claim(relative),
+    }))
+    expect(claim(live)).toBe('ok:text')
+  })
+
   it('registers the type, its dictionaries, and the body and title seats under the type\'s id, the body with a store and a face', async () => {
     const { tabs, registered, dictionaries } = await boot()
     expect(tabs.get(TEXTPREVIEW_KIND)?.priority).toBe('fallback')

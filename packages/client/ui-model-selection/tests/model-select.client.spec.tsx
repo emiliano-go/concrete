@@ -277,6 +277,31 @@ describe('ModelSelect reasoning effort', () => {
       .toEqual(['Default', 'Standard'])
   })
 
+  it('omits effort for a model that advertises no reasoning, even with a stale saved effort', () => {
+    const directory = createSnapshotStore(state({
+      groups: [{
+        id: 'rebar',
+        name: 'Rebar',
+        models: [{ id: 'rebar', name: 'Rebar' }],
+      }],
+      current: { provider: 'rebar', model: 'rebar', reasoningEffort: 'high' },
+      retainedEffort: 'High',
+    }))
+    render(<ModelSelect {...responsiveHooks()} renderSlot={renderLabel}
+      locked={false}
+      available
+      directory={directory}
+      load={vi.fn()} resolveText={resolveText}
+      select={vi.fn().mockResolvedValue({ ok: true, value: undefined })}
+      t={t}
+    />)
+
+    const trigger = screen.getByRole('button', { name: '选择模型，当前 Rebar' })
+    expect(trigger.textContent).toBe('Rebar')
+    fireEvent.click(trigger)
+    expect(screen.queryByRole('menuitem', { name: /推理等级/ })).toBeNull()
+  })
+
   const withOff = (provider: string, defaultEffort: string): ModelDirectoryState['groups'] => [{
     id: provider,
     name: 'Provider',

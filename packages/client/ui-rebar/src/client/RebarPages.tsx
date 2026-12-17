@@ -1,53 +1,29 @@
 /**
- * The page layer: the Host's surfaces, each at its own address.
+ * The dashboard: the Host's surfaces, each at its own address.
  *
- * The layer sits above the frame because that is what makes a page a page: the
- * transcript is not narrowed to a column beside it, and closing returns to the
- * conversation exactly as it was. Every page is reachable by hash, so a link
- * can be shared and the back button does what it says.
+ * It is a main panel, so it lives in the chat space beside the sidebar rather
+ * than covering the frame. Every page is reachable by hash, so a link can be
+ * shared and the back button does what it says.
  */
 import { useEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
-import { closePage, openOverviewOnBoot, openPage, useRebarRoute, type NativePage, type RebarRoute } from './pagesRoute.ts'
-import { PagesHub } from './PagesHub.tsx'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { closePage, enterPages, exitPages, openPage, useRebarRoute, type RebarRoute } from './pagesRoute.ts'
 import { PagesTracked, PagesTrackedTool } from './PagesTracked.tsx'
-import { PagesCalendar } from './PagesCalendar.tsx'
 import { PagesCapabilities } from './PagesCapabilities.tsx'
-import { PagesMemory } from './PagesMemory.tsx'
-import { PagesNative } from './PagesNative.tsx'
 import { PagesMath } from './PagesMath.tsx'
 import { mathTool } from './mathTools.ts'
+import { DASHBOARD_MODULES } from './dashboardModules.tsx'
 import css from './Pages.module.css'
 
 /** A tab's classes, with the active one marked. */
 const tabClass = (on: boolean) => (on ? `${css.tab} ${css.tabOn}` : css.tab)
 
-/** What each Host surface is called. The page says nothing else about it. */
-const NATIVE_HEADINGS: Record<NativePage, string> = {
-  models: 'Models',
-  plugins: 'Plugins',
-}
-
-/**
- * The page layer, rendered only while an address names one of its pages.
- *
- * The page is portalled to the document body rather than left in the overlay
- * host it is registered in: that host is one stacking context inside the frame,
- * and the frame already draws bars above it. Portalling puts the page in the
- * root context, where a page really is on top of the application.
- */
+/** The dashboard main panel, rendered while the address names one of its pages. */
 export function RebarPages() {
   const route = useRebarRoute()
 
-  // The app opens on the overview, so a load or a reload shows what is on today
-  // before the transcript. Closing the layer leaves the reader in the chat until
-  // the next load, which is the point of a landing page.
-  useEffect(() => {
-    openOverviewOnBoot()
-  }, [])
-
   if (route === null) return null
-  return createPortal(<Layer route={route} />, document.body)
+  return <Layer route={route} />
 }
 
 /**
@@ -75,6 +51,13 @@ function Layer({ route }: { route: RebarRoute }) {
   const body = useRef<HTMLDivElement | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
 
+  // Entering the layer replaces the chat and collapses the sidebar to its
+  // rail; leaving restores the sidebar exactly as it was found.
+  useEffect(() => {
+    enterPages()
+    return () => { exitPages() }
+  }, [])
+
   // A page opens focused, so Tab moves through the page and not the transcript
   // it is covering.
   useEffect(() => {
@@ -96,87 +79,39 @@ function Layer({ route }: { route: RebarRoute }) {
   }, [route])
 
   return (
-    <div className={css.page} role="region" aria-label="rebar" ref={root} tabIndex={-1}>
-      <header className={css.top}>
-        <div className={css.brandRow}>
-          <span className={css.mark} aria-hidden="true" />
-          <span className={css.brand}>rebar</span>
-        </div>
-        <nav className={css.nav} aria-label="rebar pages">
-          <button
-            type="button"
-            className={tabClass(route.kind === 'hub')}
-            onClick={() => { openPage({ kind: 'hub' }) }}
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            className={tabClass(route.kind === 'tracked' || route.kind === 'tool')}
-            onClick={() => { openPage({ kind: 'tracked' }) }}
-          >
-            Tracked
-          </button>
-          <button
-            type="button"
-            className={tabClass(route.kind === 'calendar')}
-            onClick={() => { openPage({ kind: 'calendar' }) }}
-          >
-            Calendar
-          </button>
-          <button
-            type="button"
-            className={tabClass(route.kind === 'capabilities')}
-            onClick={() => { openPage({ kind: 'capabilities' }) }}
-          >
-            Capabilities
-          </button>
-          <button
-            type="button"
-            className={tabClass(route.kind === 'memory')}
-            onClick={() => { openPage({ kind: 'memory' }) }}
-          >
-            Memory
-          </button>
-          <button
-            type="button"
-            className={tabClass(route.kind === 'native' && route.page === 'models')}
-            onClick={() => { openPage({ kind: 'native', page: 'models' }) }}
-          >
-            Models
-          </button>
-          <button
-            type="button"
-            className={tabClass(route.kind === 'native' && route.page === 'plugins')}
-            onClick={() => { openPage({ kind: 'native', page: 'plugins' }) }}
-          >
-            Plugins
-          </button>
+    <div className={css.page} role="region" aria-label="rebar dashboard" ref={root} tabIndex={-1}>
+      <div className={css.chrome}>
+        <header className={css.top}>
+          <div className={css.titleGroup}>
+            <h1 className={css.pageTitle}>Dashboard</h1>
+            <p className={css.pageIntro}>Today at a glance, and every surface behind the chat.</p>
+          </div>
+          <Button variant="outline" size="sm" className={css.close} onClick={closePage}>
+            Back to chat
+          </Button>
+        </header>
+        <nav className={css.nav} aria-label="dashboard pages">
+          {DASHBOARD_MODULES.map(module => (
+            <button
+              key={module.id}
+              type="button"
+              className={tabClass(module.matches(route))}
+              onClick={() => { openPage(module.route) }}
+            >
+              {module.title}
+            </button>
+          ))}
         </nav>
-        <span className={css.spacer} />
-        <button
-          type="button"
-          className={css.close}
-          onClick={closePage}
-          title="Back to the conversation"
-        >
-          Back to chat
-        </button>
-      </header>
+      </div>
 
       <div className={css.body} ref={body}>
-        {route.kind === 'hub' ? <PagesHub /> : null}
-        {route.kind === 'calendar' ? <PagesCalendar /> : null}
+        {DASHBOARD_MODULES.filter(module => module.owns(route)).map((module) => {
+          const Page = module.page
+          return <Page key={module.id} />
+        })}
         {route.kind === 'capabilities' ? <PagesCapabilities /> : null}
-        {route.kind === 'memory' ? <PagesMemory /> : null}
         {route.kind === 'tracked' ? <PagesTracked /> : null}
         {route.kind === 'tool' ? <PagesTrackedTool tool={route.tool} /> : null}
-        {route.kind === 'native' ? (
-          <PagesNative
-            name={route.page}
-            heading={NATIVE_HEADINGS[route.page]}
-          />
-        ) : null}
         {route.kind === 'math' ? <MathPage name={route.name} /> : null}
         {route.kind === 'missing' ? (
           <div className={css.sheet}>

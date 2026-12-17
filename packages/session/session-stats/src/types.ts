@@ -38,6 +38,12 @@ export interface SessionStatsProjection {
   decodeMs: number
   /** Summed provider output tokens over the same decode-timed steps. */
   decodeTokens: number
+  /**
+   * Summed answer wall time (`step/start` → `assistant/message`) over the same
+   * decode-timed steps, the denominator of answer speed; `llmMs` is the same
+   * interval over a wider step set.
+   */
+  answerMs: number
 }
 
 declare module '@deepseek-ai/dsh-session-projection/types' {

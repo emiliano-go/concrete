@@ -3,6 +3,7 @@
 # configuration allows, so the second request falls due a few seconds after the first. The scenario substitutes
 # {{origin}} after the listener binds, so no port is ever committed here.
 - id: llm-deepseek
+  disabled: false
   config:
     baseURL: "{{origin}}/anthropic"
     apiKeyEnv: DSH_READ_ALOUD_E2E_KEY

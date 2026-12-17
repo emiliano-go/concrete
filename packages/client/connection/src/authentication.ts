@@ -6,6 +6,8 @@ import type { AuthenticationProvider, ConnectionTrustRequest, PeerAdmission } fr
 /** Credential verifier registry whose registrations belong to the calling plugin. */
 export class ConnectionAuthentication extends Service {
   private readonly providers = new Set<{ readonly provider: AuthenticationProvider }>()
+  /** Registrations made while no other provider exists; they run after the rest. */
+  private readonly fallbacks = new Set<{ readonly provider: AuthenticationProvider }>()
   private readonly owner: Context
   private disposed = false
 
@@ -16,6 +18,7 @@ export class ConnectionAuthentication extends Service {
     ctx.effect(() => () => {
       this.disposed = true
       this.providers.clear()
+      this.fallbacks.clear()
     }, 'client-connection: authentication registry')
   }
 
@@ -28,8 +31,12 @@ export class ConnectionAuthentication extends Service {
     return this.ctx.effect(() => {
       if (this.disposed || this.owner.fiber.uid === null) throw new Error('connection: authentication registry is disposed')
       const entry = { provider }
-      this.providers.add(entry)
-      return () => { this.providers.delete(entry) }
+      // A provider registered before any other is a deployment default (a
+      // local Operator that answers everything); later providers are
+      // credentials that must get their chance to claim the request first.
+      const registry = this.providers.size === 0 ? this.fallbacks : this.providers
+      registry.add(entry)
+      return () => { this.providers.delete(entry); this.fallbacks.delete(entry) }
     }, 'client-connection: authentication provider')
   }
 
@@ -41,8 +48,8 @@ export class ConnectionAuthentication extends Service {
   authenticate(request: ConnectionTrustRequest): PeerAdmission {
     if (this.disposed || this.owner.fiber.uid === null || request.signal?.aborted || request.socket?.destroyed) return { rejection: 401 }
     let failed = false
-    for (const entry of [...this.providers]) {
-      if (!this.providers.has(entry)) continue
+    for (const entry of [...this.fallbacks, ...this.providers]) {
+      if (!this.providers.has(entry) && !this.fallbacks.has(entry)) continue
       let peer: PeerScope | undefined
       try { peer = entry.provider.authenticate(request) } catch (error) {
         this.owner.logger.warn('Connection authentication provider failed', error)
@@ -50,7 +57,7 @@ export class ConnectionAuthentication extends Service {
       }
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- verification may reenter and dispose the owner.
       if (this.disposed || this.owner.fiber.uid === null || request.signal?.aborted || request.socket?.destroyed) return { rejection: 401 }
-      if (this.providers.has(entry) && peer !== undefined && !peer.signal.aborted) return { peer }
+      if ((this.providers.has(entry) || this.fallbacks.has(entry)) && peer !== undefined && !peer.signal.aborted) return { peer }
     }
     return { rejection: failed ? 503 : 401 }
   }

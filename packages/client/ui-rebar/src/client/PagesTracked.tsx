@@ -102,7 +102,7 @@ function isFigure(row: unknown, field: string): boolean {
  */
 function columnsOf(tool: OrganTool): readonly string[] {
   const named = nameKeyOf(tool)
-  return tool.fields.filter((field) => field !== named).slice(0, FIELD_LIMIT)
+  return tool.fields.filter(field => field !== named).slice(0, FIELD_LIMIT)
 }
 
 /**
@@ -179,14 +179,14 @@ function ToolRow({ tool, stored }: { readonly tool: RebarTool; readonly stored: 
 function Table({ tool }: { readonly tool: OrganTool }) {
   const nameKey = nameKeyOf(tool)
   const columns = columnsOf(tool)
-  const figures = new Set(columns.filter((field) => tool.records.some((row) => isFigure(row, field))))
+  const figures = new Set(columns.filter(field => tool.records.some(row => isFigure(row, field))))
   return (
     <div className={css.tableWrap}>
       <table className={css.table}>
         <thead>
           <tr>
             <th className={css.th}>{nameKey === '' ? 'row' : nameKey}</th>
-            {columns.map((field) => (
+            {columns.map(field => (
               <th key={field} className={figures.has(field) ? `${css.th} ${css.num}` : `${css.th} ${css.tight}`}>
                 {field}
               </th>
@@ -197,7 +197,7 @@ function Table({ tool }: { readonly tool: OrganTool }) {
           {tool.records.map((record, index) => (
             <tr key={index}>
               <td className={`${css.td} ${css.tdMain}`}>{nameOf(record, index, nameKey)}</td>
-              {columns.map((field) => (
+              {columns.map(field => (
                 <td
                   key={field}
                   className={figures.has(field) ? `${css.td} ${css.num}` : `${css.td} ${css.tight}`}
@@ -217,28 +217,32 @@ function Table({ tool }: { readonly tool: OrganTool }) {
 export function PagesTracked() {
   const records = useSource('records')
   const tools = useMemo(() => asTools(records.rows), [records.rows])
-  const byName = useMemo(() => new Map(tools.map((tool) => [tool.name, tool])), [tools])
+  const byName = useMemo(() => new Map(tools.map(tool => [tool.name, tool])), [tools])
   const total = tools.reduce((sum, tool) => sum + tool.count, 0)
-  const listed = new Set(TOOL_GROUPS.flatMap((group) => group.tools.map((tool) => tool.name)))
-  const extra = tools.filter((tool) => !listed.has(tool.name))
+  const listed = new Set(TOOL_GROUPS.flatMap(group => group.tools.map(tool => tool.name)))
+  const extra = tools.filter(tool => !listed.has(tool.name))
   return (
     <div className={css.sheet}>
-      <h1 className={css.h1}>Tracked</h1>
-      {records.status === 'ready' && (
-        <p className={css.hint}>
-          {countText(total, '1 record', 'records')} across {countText(tools.length, '1 tool', 'tools')}
-        </p>
-      )}
+      <div className={css.pageHead}>
+        <div>
+          <h1 className={css.h1}>Tracked</h1>
+          {records.status === 'ready' && (
+            <p className={css.pageSub}>
+              {countText(total, '1 record', 'records')} across {countText(tools.length, '1 tool', 'tools')}
+            </p>
+          )}
+        </div>
+      </div>
       {records.status !== 'ready' && (
         <p className={css.empty}>{notice(records.status, records.reason)}</p>
       )}
-      {TOOL_GROUPS.map((group) => (
+      {TOOL_GROUPS.map(group => (
         <section key={group.title} className={css.block}>
           <div className={css.blockHead}>
             <h2 className={css.h2}>{group.title}</h2>
           </div>
           <div className={css.panel}>
-            {group.tools.map((tool) => (
+            {group.tools.map(tool => (
               <ToolRow key={tool.name} tool={tool} stored={byName.get(tool.name)} />
             ))}
           </div>
@@ -250,7 +254,7 @@ export function PagesTracked() {
             <h2 className={css.h2}>Also tracked</h2>
           </div>
           <div className={css.panel}>
-            {extra.map((tool) => (
+            {extra.map(tool => (
               <ToolRow key={tool.name} tool={{ name: tool.name, fields: tool.fields, sample: '' }} stored={tool} />
             ))}
           </div>
@@ -264,11 +268,11 @@ export function PagesTracked() {
 export function PagesTrackedTool({ tool }: { readonly tool: string }) {
   const records = useSource('records')
   const stored = useMemo(
-    () => asTools(records.rows).find((row) => row.name === tool),
+    () => asTools(records.rows).find(row => row.name === tool),
     [records.rows, tool],
   )
   const meta = useMemo(
-    () => TOOL_GROUPS.flatMap((group) => group.tools).find((entry) => entry.name === tool),
+    () => TOOL_GROUPS.flatMap(group => group.tools).find(entry => entry.name === tool),
     [tool],
   )
   const crumb = (
@@ -284,7 +288,9 @@ export function PagesTrackedTool({ tool }: { readonly tool: string }) {
     return (
       <div className={css.sheet}>
         {crumb}
-        <h1 className={css.h1}>{toolName(tool)}</h1>
+        <div className={css.pageHead}>
+          <div><h1 className={css.h1}>{toolName(tool)}</h1></div>
+        </div>
         <p className={css.empty}>{notice(records.status, records.reason)}</p>
       </div>
     )
@@ -292,8 +298,12 @@ export function PagesTrackedTool({ tool }: { readonly tool: string }) {
   return (
     <div className={css.sheet}>
       {crumb}
-      <h1 className={css.h1}>{toolName(tool)}</h1>
-      <p className={css.hint}>{summaryOf(stored)}</p>
+      <div className={css.pageHead}>
+        <div>
+          <h1 className={css.h1}>{toolName(tool)}</h1>
+          <p className={css.pageSub}>{summaryOf(stored)}</p>
+        </div>
+      </div>
       {meta === undefined ? null : <SayIt sample={meta.sample} />}
       {stored.records.length === 0
         ? <p className={css.empty}>Nothing stored here yet.</p>

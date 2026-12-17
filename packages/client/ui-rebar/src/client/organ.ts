@@ -8,7 +8,10 @@
  */
 
 /** Where the organ answers on this machine. */
-const ORGAN = 'http://127.0.0.1:8791'
+export const ORGAN_ORIGIN = 'http://127.0.0.1:8791'
+const ORGAN = ORGAN_ORIGIN
+/** Marks requests from the loopback dashboard; never an auth secret alone. */
+export const ORGAN_UI_HEADERS = { 'X-Rebar-UI': '1' } as const
 
 /** How long the organ is given before the page gives up on it. */
 const PATIENCE_MS = 4000
@@ -49,7 +52,7 @@ async function readBody(signal?: AbortSignal): Promise<{ readonly tools?: Record
   const timer = patience(signal)
   const response = await fetch(
     `${ORGAN}/v1/rebar/records`,
-    timer === undefined ? undefined : { signal: timer },
+    timer === undefined ? { headers: ORGAN_UI_HEADERS } : { signal: timer, headers: ORGAN_UI_HEADERS },
   )
   if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
   return await response.json() as { readonly tools?: Record<string, unknown> }
@@ -194,7 +197,7 @@ export async function readCapabilities(signal?: AbortSignal): Promise<readonly O
   const timer = patience(signal)
   const response = await fetch(
     `${ORGAN}/v1/rebar/capabilities`,
-    timer === undefined ? undefined : { signal: timer },
+    timer === undefined ? { headers: ORGAN_UI_HEADERS } : { signal: timer, headers: ORGAN_UI_HEADERS },
   )
   if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
   const body = await response.json() as { readonly tools?: unknown }
@@ -298,7 +301,7 @@ export async function readMemory(signal?: AbortSignal): Promise<readonly OrganMe
   const timer = patience(signal)
   const response = await fetch(
     `${ORGAN}/v1/rebar/memory`,
-    timer === undefined ? undefined : { signal: timer },
+    timer === undefined ? { headers: ORGAN_UI_HEADERS } : { signal: timer, headers: ORGAN_UI_HEADERS },
   )
   if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
   const body = await response.json() as Record<string, unknown>

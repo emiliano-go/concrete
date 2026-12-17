@@ -15,6 +15,7 @@
 import { memo, useCallback, useMemo, type ReactNode } from 'react'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { useGateVanish } from './gateState.ts'
 import { parseLoomTrace, parseTraceText, readableReasoning, toneOf, type RebarTrace, type RebarTraceEvent, type RebarUiAffordance } from './trace.ts'
 import css from './RebarTrace.module.css'
 
@@ -25,10 +26,11 @@ type ReasoningBodyProps = PropsRuntime<'conversation.chat.reasoning.body'>
 type MarkdownRenderer = (text: string, running: boolean) => ReactNode
 
 export const RebarTraceBody = memo(function RebarTraceBody({
-  rawText, text, running, renderFactorySlot, inputActions,
+  rawText, text, running, renderFactorySlot, inputActions, useInput,
 }: ReasoningBodyProps) {
   const trace = useMemo(() => parseLoomTrace(rawText) ?? parseTraceText(rawText), [rawText])
   const thinking = useMemo(() => readableReasoning(rawText), [rawText])
+  const draft = useInput(state => state.draft)
   const renderMarkdown = useCallback<MarkdownRenderer>(
     (value, live) => renderFactorySlot('conversation.chat.reasoning.content', { text: value, running: live }),
     [renderFactorySlot],
@@ -39,16 +41,17 @@ export const RebarTraceBody = memo(function RebarTraceBody({
   }
   return (
     <RebarTraceFlow
-      trace={trace} thinking={thinking} running={running}
+      trace={trace} thinking={thinking} running={running} draft={draft}
       renderMarkdown={renderMarkdown} inputActions={inputActions}
     />
   )
 })
 
-function RebarTraceFlow({ trace, thinking, running, renderMarkdown, inputActions }: {
+function RebarTraceFlow({ trace, thinking, running, draft, renderMarkdown, inputActions }: {
   trace: RebarTrace
   thinking: string
   running: boolean
+  draft: string
   renderMarkdown: MarkdownRenderer
   inputActions: InputActions | undefined
 }) {
@@ -69,7 +72,7 @@ function RebarTraceFlow({ trace, thinking, running, renderMarkdown, inputActions
           />
         ))}
       </ol>
-      {trace.ui.length > 0 && <Affordances ui={trace.ui} inputActions={inputActions} />}
+      {trace.ui.length > 0 && <Affordances ui={trace.ui} inputActions={inputActions} draft={draft} />}
     </div>
   )
 }
@@ -122,17 +125,21 @@ function styleClass(style: unknown): string {
   return ''
 }
 
-function Affordances({ ui, inputActions }: {
+function Affordances({ ui, inputActions, draft }: {
   ui: readonly RebarUiAffordance[]
   inputActions: InputActions | undefined
+  draft: string
 }) {
   const buttons = ui.filter(entry => entry.kind === 'button' && typeof entry.send === 'string')
   const cites = ui.filter(entry => entry.kind === 'cite')
+  const { hidden, hide } = useGateVanish('trace', draft)
   if (buttons.length === 0 && cites.length === 0) return undefined
   const press = (send: string): void => {
-    inputActions?.setDraft(send)
-    inputActions?.submit()
+    if (inputActions === undefined || !hide()) return
+    inputActions.setDraft(send)
+    inputActions.submit()
   }
+  const offer = buttons.length > 0 && !hidden
   return (
     <div className={css.affordances}>
       {cites.length > 0 && (
@@ -147,7 +154,7 @@ function Affordances({ ui, inputActions }: {
           })}
         </div>
       )}
-      {buttons.length > 0 && (
+      {offer && (
         <div className={css.buttons}>
           {buttons.map((button, index) => (
             <button
@@ -162,7 +169,9 @@ function Affordances({ ui, inputActions }: {
           ))}
         </div>
       )}
-      {buttons.length > 0 && inputActions === undefined ? <span className={css.hint}>The composer is not ready for button presses yet.</span> : undefined}
+      {offer && inputActions === undefined ? (
+        <span className={css.hint}>The composer is not ready for button presses yet.</span>
+      ) : undefined}
     </div>
   )
 }
