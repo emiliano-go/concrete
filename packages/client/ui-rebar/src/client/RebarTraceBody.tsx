@@ -12,7 +12,7 @@
  *
  * Non-REBAR reasoning keeps the official Markdown body untouched.
  */
-import { memo, useCallback, useMemo, type ReactNode } from 'react'
+import { memo, useCallback, useMemo, type CSSProperties, type ReactNode } from 'react'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useGateVanish } from './gateState.ts'
@@ -67,7 +67,9 @@ function RebarTraceFlow({ trace, thinking, running, draft, renderMarkdown, input
       <ol className={css.nodes}>
         {events.map((event, index) => (
           <FlowNode
-            key={index} event={event} last={index === events.length - 1}
+            key={index} event={event} index={index}
+            last={index === events.length - 1}
+            live={running && index === events.length - 1}
             renderMarkdown={renderMarkdown}
           />
         ))}
@@ -77,9 +79,13 @@ function RebarTraceFlow({ trace, thinking, running, draft, renderMarkdown, input
   )
 }
 
-function FlowNode({ event, last, renderMarkdown }: {
+function FlowNode({ event, index, last, live, renderMarkdown }: {
   event: RebarTraceEvent
+  index: number
   last: boolean
+  /** The last step while the turn is still running: it breathes, so a reader
+   *  can see the pipeline is working rather than stalled. */
+  live: boolean
   renderMarkdown: MarkdownRenderer
 }) {
   const tone = toneOf(event)
@@ -93,7 +99,10 @@ function FlowNode({ event, last, renderMarkdown }: {
   // sentence below it costs a line and teaches nothing.
   if (typeof event.ms === 'number') chips.push(['', `${event.ms}ms`])
   return (
-    <li className={`${css.node} ${last ? css.last : ''}`}>
+    <li
+      className={`${css.node} ${last ? css.last : ''} ${live ? css.live : ''}`}
+      style={{ '--trace-delay': index } as CSSProperties}
+    >
       <div className={css.rail}>
         <span className={`${css.dot} ${css[tone]}`} aria-hidden />
         {last ? undefined : <span className={css.line} aria-hidden />}

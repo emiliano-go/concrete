@@ -6,10 +6,44 @@
 .flow {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--dsw-alias-label-primary);
+  /* One knob for the whole entrance: every rule below reads its delay from
+     this, so the flow settles in one rhythm instead of each part inventing
+     its own timing. */
+  --trace-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* Entrance: a node is not there and then there - it settles. The delay is the
+   only per-node value the markup sets, as a custom property, so React never
+   re-renders a keyframe. */
+@keyframes trace-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes trace-draw {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes trace-pulse {
+  0% { box-shadow: 0 0 0 0 var(--trace-pulse); }
+  70% { box-shadow: 0 0 0 5px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@keyframes trace-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
 }
 
 /* The model's own words, set apart from the pipeline they explain. */
@@ -23,6 +57,7 @@
   border: 0.5px solid var(--dsw-alias-border-l2);
   color: var(--dsw-alias-label-secondary);
   overflow-wrap: anywhere;
+  animation: trace-rise 0.32s var(--trace-ease) both;
 }
 
 .title {
@@ -31,7 +66,9 @@
   gap: 10px;
   font-size: 11px;
   font-weight: 500;
+  letter-spacing: 0.01em;
   color: var(--dsw-alias-label-secondary);
+  animation: trace-rise 0.32s var(--trace-ease) 0.04s both;
 }
 
 .title::after {
@@ -51,6 +88,8 @@
   display: grid;
   grid-template-columns: 13px minmax(0, 1fr);
   column-gap: 10px;
+  animation: trace-rise 0.36s var(--trace-ease) both;
+  animation-delay: calc(var(--trace-delay, 0) * 55ms + 0.08s);
 }
 
 .rail {
@@ -70,11 +109,21 @@
   box-shadow: 0 0 0 3px var(--dsw-alias-bg-layer-2);
 }
 
+/* The live step breathes rather than sits: a settled trace has no pulse, so
+   nothing moves once the answer is in. */
+.node.live .dot {
+  --trace-pulse: currentColor;
+  animation: trace-pulse 1.6s ease-out infinite;
+}
+
 .line {
   flex: 1 1 auto;
   width: 0.5px;
   min-height: 10px;
   background: var(--dsw-alias-border-l2);
+  transform-origin: top;
+  animation: trace-draw 0.4s var(--trace-ease) both;
+  animation-delay: calc(var(--trace-delay, 0) * 55ms + 0.16s);
 }
 
 .node.last .line {
@@ -127,6 +176,14 @@
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  transition: border-color 0.18s var(--trace-ease), background 0.18s var(--trace-ease);
+}
+
+@media (hover: hover) {
+  .node:hover .chip {
+    border-color: var(--dsw-alias-border-l3);
+    background: var(--dsw-alias-bg-layer-2);
+  }
 }
 
 .nodeBody {
@@ -219,6 +276,21 @@
 .hint {
   font-size: 11px;
   color: var(--dsw-alias-label-secondary);
+}
+
+/* Reduced motion: the trace is still there, it just arrives at once. Nothing
+   is hidden, so a reader who asked for stillness loses no information. */
+@media (prefers-reduced-motion: reduce) {
+  .thinking,
+  .title,
+  .node,
+  .line,
+  .node.live .dot {
+    animation: none;
+  }
+  .chip {
+    transition: none;
+  }
 }
 
 .summary {
