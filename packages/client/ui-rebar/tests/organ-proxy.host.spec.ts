@@ -1,0 +1,126 @@
+/**
+ * The host half answers /v1/rebar/* for the dashboard: the widgets call
+ * same-origin paths, and this route forwards them to the local engine with
+ * the UI marker, the method and the body intact, and a bounded wait.
+ */
+import { once } from 'node:events'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { Context } from '@deepseek-ai/cordis'
+import WebServer from '@deepseek-ai/dsh-host-webserver'
+import { LlmRuntime } from '@deepseek-ai/dsh-llm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  apply, DEFAULT_ORGAN_ORIGIN, inject, organOrigin, ORGAN_ORIGIN_ENV, ORGAN_ROUTE, ORGAN_TIMEOUT_MS,
+} from '../src/index.ts'
+
+/** One request the fake engine saw. */
+interface Seen {
+  readonly method: string | undefined
+  readonly url: string | undefined
+  readonly ui: string | undefined
+  readonly body: string
+}
+
+/** Fake engines this file started, closed after each test. */
+let engines: Server[] = []
+
+afterEach(async () => {
+  vi.unstubAllEnvs()
+  const started = engines
+  engines = []
+  await Promise.all(started.map(server => new Promise<void>((resolve) => {
+    server.close(() => { resolve() })
+    server.closeAllConnections()
+  })))
+})
+
+/** Start a fake engine on an ephemeral loopback port and return its origin. */
+async function engine(onRequest: (seen: Seen, res: import('node:http').ServerResponse) => void): Promise<string> {
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = []
+    req.on('data', chunk => chunks.push(chunk as Buffer))
+    req.on('end', () => {
+      onRequest({
+        method: req.method,
+        url: req.url,
+        ui: req.headers['x-rebar-ui'] as string | undefined,
+        body: Buffer.concat(chunks).toString('utf8'),
+      }, res)
+    })
+  })
+  engines.push(server)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+}
+
+/** Mount the host half over a real WebServer and the LLM runtime it injects. */
+async function dashboard(): Promise<{ ctx: Context; origin: string }> {
+  const ctx = new Context()
+  await ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 })
+  await ctx.plugin(LlmRuntime)
+  await ctx.plugin({ inject, apply })
+  return { ctx, origin: ctx.webServer.getOrigin() }
+}
+
+describe('the organ proxy', () => {
+  it('forwards path, query, method and body, and marks the call as UI-originated', async () => {
+    const seen: Seen[] = []
+    const upstream = await engine((request, res) => {
+      seen.push(request)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ ok: true }))
+    })
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    const { ctx, origin } = await dashboard()
+    try {
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/verify?q=chess&n=2`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-rebar-ui': '0' },
+        body: JSON.stringify({ claim: 'the king moves one square' }),
+      })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ ok: true })
+      expect(seen).toEqual([{
+        method: 'POST',
+        url: '/v1/rebar/verify?q=chess&n=2',
+        ui: '1',
+        body: '{"claim":"the king moves one square"}',
+      }])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('answers 502 JSON, without waiting for the timeout, when the engine is unreachable', async () => {
+    // Bind an ephemeral port, then release it: nothing listens there afterwards.
+    const probe = createServer()
+    probe.listen(0, '127.0.0.1')
+    await once(probe, 'listening')
+    const { port } = probe.address() as AddressInfo
+    await new Promise<void>((resolve) => { probe.close(() => { resolve() }) })
+    const upstream = `http://127.0.0.1:${String(port)}`
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    const { ctx, origin } = await dashboard()
+    try {
+      const started = Date.now()
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/proactive`)
+      expect(response.status).toBe(502)
+      expect(response.headers.get('content-type')).toContain('application/json')
+      expect(await response.json()).toEqual({
+        error: 'rebar engine unreachable',
+        origin: upstream,
+        reason: expect.any(String) as string,
+      })
+      expect(Date.now() - started).toBeLessThan(ORGAN_TIMEOUT_MS)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('defaults to the loopback engine and accepts a deployment override', () => {
+    expect(organOrigin({})).toBe(DEFAULT_ORGAN_ORIGIN)
+    expect(organOrigin({ [ORGAN_ORIGIN_ENV]: '  https://engine.example.com/  ' })).toBe('https://engine.example.com')
+  })
+})

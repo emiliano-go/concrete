@@ -7,8 +7,16 @@
  * rather than drawing an empty table.
  */
 
-/** Where the organ answers on this machine. */
-export const ORGAN_ORIGIN = 'http://127.0.0.1:8791'
+/**
+ * Where the organ answers, relative to the page that is asking.
+ *
+ * The dashboard is reached over https on a public hostname, and a page served
+ * over https may not call `http://127.0.0.1` at all: the browser cancels the
+ * request and the widget reports a bare NetworkError. A relative base asks the
+ * same origin that served the page, so the deployment's own proxy decides where
+ * those paths go and the dashboard works over http, https and the tunnel alike.
+ */
+export const ORGAN_ORIGIN = ''
 const ORGAN = ORGAN_ORIGIN
 /** Marks requests from the loopback dashboard; never an auth secret alone. */
 export const ORGAN_UI_HEADERS = { 'X-Rebar-UI': '1' } as const
