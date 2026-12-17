@@ -1,11 +1,11 @@
-/* The auto-web chip keeps the sibling mode controls' compact geometry. */
+/* A light switch: the label plus a small pill track, no filled chip. */
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   height: 28px;
-  padding: 0 9px;
+  padding: 0 7px;
   border: none;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
@@ -14,22 +14,17 @@
   font-weight: 500;
   line-height: 20px;
   cursor: pointer;
-  opacity: 0.72;
+  opacity: 0.82;
 }
 
 .chipOn {
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
+  color: var(--dsw-alias-label-primary);
   opacity: 1;
 }
 
 @media (hover: hover) {
   .chip:hover {
-    background: color-mix(
-      in srgb,
-      var(--dsw-alias-state-business-tertiary),
-      var(--dsw-alias-state-business-primary) 6%
-    );
+    background: var(--dsw-alias-interactive-bg-hover);
     opacity: 1;
   }
 }
@@ -40,15 +35,38 @@
   outline-offset: 2px;
 }
 
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  corner-shape: round;
-  background: currentColor;
-  opacity: 0.35;
+.label {
+  user-select: none;
 }
 
-.dotOn {
-  opacity: 1;
+.track {
+  position: relative;
+  width: 26px;
+  height: 15px;
+  flex: none;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.trackOn {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.knob {
+  position: absolute;
+  top: 1.5px;
+  left: 1.5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-tertiary);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.knobOn {
+  transform: translateX(11px);
+  background: var(--dsw-alias-label-on-color, #fff);
 }

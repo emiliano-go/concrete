@@ -22,7 +22,6 @@ import { GateChip } from './GateChip.tsx'
 import { MATH_SERVER_PREFIX, MATH_TOOLS, MathToolView } from './MathToolView.tsx'
 import { RebarTools } from './RebarTools.tsx'
 import { RebarPages } from './RebarPages.tsx'
-import { RebarPagesChip } from './RebarPagesChip.tsx'
 import { DASHBOARD_PANEL_ID, registerSidebarToggle } from './pagesRoute.ts'
 import { DashboardIcon } from './DashboardIcon.tsx'
 import { RebarRouteSync, type RebarRouteSyncProps } from './RebarRouteSync.tsx'
@@ -135,11 +134,6 @@ export function apply(ctx: ClientContext): void {
     setSource('models', async () => modelRows(unwrap(await ctx.remote.models.catalog())))
     return () => { setSource('models', undefined) }
   }, 'ui-rebar: the Host models')
-  ctx.effect(() => slots.inject('conversation.input.left', () => ctx.slots.register({
-    name: 'conversation.input.left',
-    id: '@deepseek-ai/dsh-client-ui-rebar/pages-chip',
-    order: 30,
-  } as never, RebarPagesChip as never)), 'ui-rebar: pages chip')
   // The dashboard mounts collapsed to the rail when present; wire that toggle.
   registerSidebarToggle(() => { ctx.layout.toggleSidebar() })
 }

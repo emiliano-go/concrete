@@ -2,22 +2,20 @@
  * Auto-web switch for the composer tool row, right of the access-mode and
  * plan chips: when it is on, a request that neither routing nor the decoder
  * could place leaves for the read-only web search instead of a dead-end
- * refusal. The chip owns no truth of its own - it submits the same
- * `autoweb on|off` line a typed command would, and the model persists the
- * setting, so the optimistic local echo only bridges the round trip.
+ * refusal.
+ *
+ * The switch writes the setting straight to the organ's settings endpoint.
+ * It never submits a chat turn, so flipping it cannot post an "autoweb on"
+ * message into the conversation or wait on a model reply.
  */
-import { useCallback, useState } from 'react'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-// Type-only: pulls the ui-conversation SlotMap merge (the input.left seat and
-// its SessionStandardProps share: `inputActions`).
-import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import { useCallback, useEffect, useState } from 'react'
+import { ORGAN_ORIGIN, ORGAN_UI_HEADERS } from './organ.ts'
 import css from './AutoWebChip.module.css'
-
-/** Full props of the composer auto-web chip. */
-export type AutoWebChipProps = PropsRuntime<'conversation.input.left'>
 
 /** Last known state, so a reload shows the switch it left in place. */
 const KEY = 'dsh.rebar.autoweb'
+
+const ENDPOINT = `${ORGAN_ORIGIN}/v1/rebar/settings/autoweb`
 
 /** @returns the locally remembered switch state (off when unreadable). */
 function readLocal(): boolean {
@@ -30,42 +28,78 @@ function readLocal(): boolean {
 
 /**
  * Toggle the last-resort web search from the composer.
- * @param props - the session's stable input actions.
  * @returns the switch chip.
  */
-export function AutoWebChip({ inputActions }: AutoWebChipProps) {
+export function AutoWebChip() {
   const [on, setOn] = useState(readLocal)
-  const toggle = useCallback(() => {
-    const next = !on
+  const [busy, setBusy] = useState(false)
+
+  const remember = useCallback((next: boolean) => {
     setOn(next)
     try {
       window.localStorage.setItem(KEY, next ? '1' : '0')
     } catch {
-      // storage refused: the optimistic echo still shows the intent
+      // storage refused: the optimistic state still shows the intent
     }
-    if (inputActions === undefined) return
-    inputActions.setDraft(next ? 'autoweb on' : 'autoweb off')
-    // the editor commits the draft discretely (synchronously), but a slow
-    // publish would still make an immediate submit read the old value -
-    // one microtask later the store is settled either way
-    queueMicrotask(() => { inputActions.submit() })
-  }, [inputActions, on])
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    void (async () => {
+      try {
+        const response = await fetch(ENDPOINT, {
+          cache: 'no-store',
+          headers: ORGAN_UI_HEADERS,
+        })
+        if (!response.ok) return
+        const data = await response.json() as { auto_web?: unknown }
+        if (alive && typeof data.auto_web === 'boolean') remember(data.auto_web)
+      } catch {
+        // the local value stays in place when the organ is unreachable
+      }
+    })()
+    return () => { alive = false }
+  }, [remember])
+
+  const toggle = useCallback(() => {
+    if (busy) return
+    const next = !on
+    remember(next)
+    setBusy(true)
+    void (async () => {
+      try {
+        const response = await fetch(ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...ORGAN_UI_HEADERS },
+          body: JSON.stringify({ on: next }),
+        })
+        if (!response.ok) throw new Error(`http ${response.status}`)
+        const data = await response.json() as { auto_web?: unknown }
+        if (typeof data.auto_web === 'boolean') remember(data.auto_web)
+      } catch {
+        remember(!next)
+      } finally {
+        setBusy(false)
+      }
+    })()
+  }, [busy, on, remember])
 
   return (
     <button
       type="button"
-      className={on ? `${css.chip} ${css.chipOn}` : css.chip}
-      aria-pressed={on}
-      aria-label={on
-        ? 'Web on miss, current: on'
-        : 'Web on miss, current: off'}
+      role="switch"
+      aria-checked={on}
+      aria-label="Web on miss"
       title={on
         ? 'Web on miss: on - unmatched questions are looked up on the web as a last resort'
         : 'Web on miss: off - unmatched requests stay refusals'}
+      className={on ? `${css.chip} ${css.chipOn}` : css.chip}
       onClick={toggle}
     >
-      <span className={on ? `${css.dot} ${css.dotOn}` : css.dot} aria-hidden />
-      Web
+      <span className={css.label}>Web</span>
+      <span className={on ? `${css.track} ${css.trackOn}` : css.track} aria-hidden>
+        <span className={on ? `${css.knob} ${css.knobOn}` : css.knob} />
+      </span>
     </button>
   )
 }
