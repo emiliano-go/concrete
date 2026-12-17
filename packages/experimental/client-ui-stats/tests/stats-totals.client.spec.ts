@@ -12,6 +12,7 @@ const STATS: SessionStatsProjection = {
   ttftSteps: 8,
   decodeMs: 300_000,
   decodeTokens: 60_000,
+  answerMs: 320_000,
 }
 
 const USAGE: TokenUsageProjection = {

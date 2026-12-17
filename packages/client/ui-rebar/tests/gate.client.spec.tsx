@@ -30,8 +30,23 @@ function snapshotOf(...nodes: unknown[]): ChatSnapshot {
 }
 
 /** The owner props of one Turn footer. */
-function footer(turn: number): Pick<GateChipProps, 'turn' | 'seq' | 'openFile'> {
-  return { turn: { turn } as never, seq: turn, openFile: () => undefined }
+/** Every prop the chip declares, stubbed: it reads only `turn`, `useChat`, `useInput`, `inputActions`. */
+function footer(turn: number): GateChipProps {
+  const answer = (selector: (value: never) => unknown): unknown => selector(undefined as never)
+  const props = {
+    turn: { turn } as never,
+    seq: turn,
+    openFile: () => undefined,
+    useChat: (() => undefined) as never,
+    useInput: (() => undefined) as never,
+    useSession: answer as never,
+    sessionId: 'session-1' as never,
+    useProjection: (() => undefined) as never,
+    useAccess: () => false,
+    useConversation: answer as never,
+    useTrajectory: answer as never,
+  }
+  return props as unknown as GateChipProps
 }
 
 /** The composer text the chip reads, as the input hook would report it. */

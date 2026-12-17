@@ -34,26 +34,30 @@ const reasoning = [
 
 function body(rawText: string, text: string): HTMLElement {
   const { container } = render(
-    <RebarTraceBody
-      rawText={rawText}
-      text={text}
-      running={false}
-      renderFactorySlot={factory}
-      inputActions={undefined}
-      useInput={useInput}
-    />,
+    <RebarTraceBody {...({
+      rawText,
+      text,
+      running: false,
+      renderFactorySlot: factory,
+      inputActions: undefined,
+      useInput,
+    } as unknown as Parameters<typeof RebarTraceBody>[0])} />,
   )
   return container
 }
 
 function owner(block: unknown, toolName = 'mcp__rebar-math__math_prove'): Parameters<typeof MathToolView>[0] {
-  const common: ToolCallOwnerProps = {
+  const common = {
     callId: 'call-math',
     toolName,
-    useDisclosure: () => [false, () => undefined],
-    loadImage: () => undefined,
-    openFile: () => undefined,
-  }
+    useDisclosure: (() => ({
+      expanded: false,
+      setExpanded: () => undefined,
+      toggle: () => undefined,
+    })) as unknown as ToolCallOwnerProps['useDisclosure'],
+    loadImage: (async () => undefined) as unknown as ToolCallOwnerProps['loadImage'],
+    openFile: (() => undefined) as unknown as ToolCallOwnerProps['openFile'],
+  } as unknown as ToolCallOwnerProps
   return { ...common, ...(block as { phase: 'result' }), block } as Parameters<typeof MathToolView>[0]
 }
 

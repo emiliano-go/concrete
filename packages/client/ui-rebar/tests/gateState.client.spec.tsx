@@ -102,14 +102,14 @@ function traceBody(draft: string, actions: { setDraft: (text: string) => void; s
     '```',
   ].join('\n')
   return (
-    <RebarTraceBody
-      rawText={raw}
-      text={raw}
-      running={false}
-      renderFactorySlot={(() => null) as never}
-      inputActions={actions as never}
-      useInput={((selector: (state: { draft: string }) => unknown) => selector({ draft })) as never}
-    />
+    <RebarTraceBody {...({
+      rawText: raw,
+      text: raw,
+      running: false,
+      renderFactorySlot: (() => null) as never,
+      inputActions: actions as never,
+      useInput: ((selector: (state: { draft: string }) => unknown) => selector({ draft })) as never,
+    } as unknown as Parameters<typeof RebarTraceBody>[0])} />
   )
 }
 
