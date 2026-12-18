@@ -61,12 +61,19 @@ describe('the address book', () => {
     expect(parseRoute('#/elsewhere')).toBeNull()
     expect(CALENDAR_HASH).toBe('#/rebar/calendar')
   })
+
+  it('keeps a malformed encoded segment instead of throwing', () => {
+    // A truncated or hand-edited URL is ordinary address-bar chaos.
+    expect(() => parseRoute('#/rebar/math/%E0%A4%A')).not.toThrow()
+    expect(parseRoute('#/rebar/math/%E0%A4%A')).toEqual({ kind: 'math', name: '%E0%A4%A' })
+    expect(parseRoute('#/rebar/tracked/%')).toEqual({ kind: 'tool', tool: '%' })
+  })
 })
 
 describe('the month grid', () => {
   it('draws Monday-first weeks that include the month', () => {
     const weeks = monthGrid('2026-12')
-    expect(weeks.every((week) => week.length === 7)).toBe(true)
+    expect(weeks.every(week => week.length === 7)).toBe(true)
     expect(weeks[0]?.[0]).toBe('2026-11-30')
     expect(weeks.flat()).toContain('2026-12-08')
     expect(weeks.flat()).not.toContain('2027-01-04')
