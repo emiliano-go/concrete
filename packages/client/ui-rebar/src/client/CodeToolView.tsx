@@ -139,7 +139,18 @@ export const CodeToolView = memo(function CodeToolView({ block, toolName }: Tool
         <span className={css.verb}>{verbOf(toolName)}</span>
         {goal === '' ? undefined : <code className={css.goal}>{goal}</code>}
         <Verdict outcome={outcome} />
-        {failure === undefined ? undefined : <span className={css.failure}>{failure.code}</span>}
+        {failure === undefined
+          ? undefined
+          : (
+            <span
+              className={css.failure}
+              title={failure.reason ?? failure.name}
+              aria-label={`${failure.name}: ${failure.code}${failure.reason === undefined ? '' : `, ${failure.reason}`}`}
+              data-code-failure={failure.code}
+            >
+              {failure.code}
+            </span>
+          )}
       </div>
       {outcome.summary === '' ? undefined : <div className={css.summary} data-code-summary>{outcome.summary}</div>}
       {outcome.findings.length === 0 ? undefined : <Findings findings={outcome.findings} />}

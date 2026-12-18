@@ -754,6 +754,30 @@ describe('ConversationRoot resident composer', () => {
     expect(b.actionsOwner().entries.find(entry => entry.id === 'trajectory')?.active).toBe(true)
   })
 
+  it('moves between View tabs with the arrow keys as one Tab stop', () => {
+    const viewTabs: ViewTab[] = [
+      { id: 'chat', label: 'Chat' },
+      { id: 'trajectory', label: 'Trajectory' },
+      { id: 'timeline', label: 'Timeline' },
+    ]
+    const b = mount(sessionSnapshotOf(), undefined, undefined, { viewTabs, headerOnly: true })
+    const tabs = within(b.view.getByRole('tablist')).getAllByRole('tab')
+    // Only the selected tab is reachable by Tab; the rest are arrow-key targets.
+    expect(tabs.map(tab => tab.getAttribute('tabindex'))).toEqual(['0', '-1', '-1'])
+    tabs[0]?.focus()
+    fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(tabs[1])
+    expect(tabs[1]?.getAttribute('aria-selected')).toBe('true')
+    fireEvent.keyDown(tabs[1]!, { key: 'End' })
+    expect(document.activeElement).toBe(tabs[2])
+    fireEvent.keyDown(tabs[2]!, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(tabs[0])
+    fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(tabs[2])
+    fireEvent.keyDown(tabs[2]!, { key: 'Home' })
+    expect(document.activeElement).toBe(tabs[0])
+  })
+
   it('keeps every preferred View outside when ResizeObserver is unavailable', () => {
     vi.stubGlobal('ResizeObserver', undefined)
     const viewTabs = ['chat', 'trajectory', 'timeline'].map(id => ({ id, label: id }))

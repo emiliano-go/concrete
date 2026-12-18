@@ -1,6 +1,7 @@
 /** Strict per-session header/body content inserted into the resident conversation layout. */
 
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import clsx from 'clsx'
 import { Button, IconEllipsisOutlineRegular, Menu, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -120,6 +121,8 @@ export function ConversationSessionHeader({
   const hasEntryActions = useEntryActions(registered => registered)
   const showTabs = !hideChrome && tabs.length > 1
   const tabRow = useRef<HTMLDivElement>(null)
+  // One Tab stop for the whole strip: the arrow keys move between its tabs.
+  const tabButtons = useRef(new Map<string, HTMLButtonElement>())
   // Until the first delivery every preferred View stays outside, which is already final when they fit.
   // A narrow row may show them for one frame before the delivery folds the rest into More.
   const [visibleViewLimit, setVisibleViewLimit] = useState(Number.POSITIVE_INFINITY)
@@ -151,6 +154,24 @@ export function ConversationSessionHeader({
     return { visibleTabs, moreTabs: tabs.filter(tab => !visibleIds.has(tab.id)) }
   }, [tabs, unpinned, hasEntryActions, visibleViewLimit])
   const currentInMore = moreTabs.some(tab => tab.id === active?.id)
+  // The selected View can be unpinned and so have no tab; the first visible
+  // tab is then the strip's Tab stop rather than leaving none.
+  const activeTabId = visibleTabs.some(tab => tab.id === active?.id) ? active?.id : visibleTabs[0]?.id
+  const onTabKey = useCallback((event: ReactKeyboardEvent<HTMLButtonElement>, id: string): void => {
+    const at = visibleTabs.findIndex(tab => tab.id === id)
+    if (at < 0) return
+    let next: number | undefined
+    if (event.key === 'ArrowRight') next = (at + 1) % visibleTabs.length
+    else if (event.key === 'ArrowLeft') next = (at - 1 + visibleTabs.length) % visibleTabs.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = visibleTabs.length - 1
+    if (next === undefined) return
+    event.preventDefault()
+    const target = visibleTabs[next]
+    if (target === undefined) return
+    selectView(target.id)
+    tabButtons.current.get(target.id)?.focus()
+  }, [visibleTabs, selectView])
   return (
     <>
       <div className={css.titleRow}>
@@ -239,8 +260,14 @@ export function ConversationSessionHeader({
                 type="button"
                 role="tab"
                 aria-selected={viewTab.id === active?.id}
+                tabIndex={viewTab.id === activeTabId ? 0 : -1}
                 className={clsx(css.tab, viewTab.id === active?.id && css.tabActive)}
                 onClick={() => { selectView(viewTab.id) }}
+                onKeyDown={(event) => { onTabKey(event, viewTab.id) }}
+                ref={(node) => {
+                  if (node === null) tabButtons.current.delete(viewTab.id)
+                  else tabButtons.current.set(viewTab.id, node)
+                }}
               >
                 <ViewTabLabel label={viewTab.label} />
               </button>

@@ -53,3 +53,12 @@
     var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 2px;
 }
+
+/* A gate with nowhere to send its answer still shows the ask, but must not
+   look pressable: the title says why it waits. */
+.primary:disabled,
+.muted:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  filter: none;
+}

@@ -15,7 +15,8 @@
  * it no more than it needs a form, and the whole toolset is already listed
  * under Pages.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: pulls the ui-conversation SlotMap merge for the input.left seat
 // and the `inputActions` it shares.
@@ -41,6 +42,9 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
   const [open, setOpen] = useState(false)
   const [spot, setSpot] = useState<{ left: number; bottom: number } | null>(null)
   const box = useRef<HTMLDivElement | null>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const menu = useRef<HTMLDivElement | null>(null)
+  const menuId = useId()
 
   // The panel is fixed to the viewport and measured from the chip, because the
   // composer row scrolls and would otherwise cut the bottom of it off.
@@ -62,7 +66,10 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
       if (event.target instanceof Node && !box.current.contains(event.target)) setOpen(false)
     }
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      // Escape returns the reader to the control that opened the panel.
+      trigger.current?.focus()
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
@@ -72,8 +79,31 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
     }
   }, [open])
 
+  // Opening moves focus into the menu, so the arrow keys and Enter reach the
+  // rows without a Tab through the rest of the composer first.
+  useEffect(() => {
+    if (!open || spot === null) return
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  }, [open, spot])
+
+  // A menu is one Tab stop: the arrow keys, Home and End move between rows.
+  const onMenuKey = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+    if (items.length === 0) return
+    const at = items.indexOf(document.activeElement as HTMLElement)
+    let next: number | undefined
+    if (event.key === 'ArrowDown') next = (at + 1) % items.length
+    else if (event.key === 'ArrowUp') next = (at - 1 + items.length) % items.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = items.length - 1
+    if (next === undefined) return
+    event.preventDefault()
+    items[next]?.focus()
+  }, [])
+
   const pick = useCallback((sample: string) => {
     setOpen(false)
+    trigger.current?.focus()
     if (inputActions === undefined) return
     inputActions.setDraft(sample)
   }, [inputActions])
@@ -86,12 +116,14 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
     <div className={css.wrap} ref={box}>
       <button
         type="button"
+        ref={trigger}
         className={open ? `${css.chip} ${css.chipOpen}` : css.chip}
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-controls={open ? menuId : undefined}
         aria-label={`Tools, ${TOOL_COUNT} available`}
         title={`All ${TOOL_COUNT} things the model can keep track of`}
-        onClick={() => { setOpen((v) => !v) }}
+        onClick={() => { setOpen(v => !v) }}
       >
         <span className={open ? `${css.dot} ${css.dotOn}` : css.dot} aria-hidden />
         Tools
@@ -99,6 +131,9 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
       {open && spot !== null
         ? (
           <MenuSurface
+            ref={menu}
+            id={menuId}
+            onKeyDown={onMenuKey}
             className={css.panel}
             role="menu"
             aria-label="Rebar tools"
@@ -106,10 +141,10 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
             compact
           >
             <p className={css.hint}>Pick a request, edit it, then send.</p>
-            {TOOL_GROUPS.map((group) => (
+            {TOOL_GROUPS.map(group => (
               <div key={group.title} className={css.group}>
                 <p className={css.groupTitle}>{group.title}</p>
-                {group.tools.map((tool) => (
+                {group.tools.map(tool => (
                   <button
                     key={tool.name}
                     type="button"
