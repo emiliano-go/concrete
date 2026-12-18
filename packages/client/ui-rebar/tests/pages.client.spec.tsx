@@ -120,6 +120,21 @@ describe('a native surface', () => {
   })
 })
 
+describe('page state marks', () => {
+  it('marks a read still in flight, so it does not read as an empty page', async () => {
+    render(<PagesCalendar />)
+    const waiting = await screen.findByText(/has not offered its calendar/)
+    expect(waiting.getAttribute('data-state')).toBe('waiting')
+  })
+
+  it('marks a failed read as an error instead of drawing it as emptiness', async () => {
+    setSource('schedule', async () => { throw new Error('offline') })
+    render(<PagesCalendar />)
+    const failed = await screen.findByText(/would not read its calendar/)
+    expect(failed.getAttribute('data-state')).toBe('error')
+  })
+})
+
 describe('the overview', () => {
   it('offers a page per native surface and per math or code tool', async () => {
     setSource('schedule', async () => [TASK])

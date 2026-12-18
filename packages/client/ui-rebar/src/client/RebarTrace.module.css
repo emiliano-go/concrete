@@ -316,6 +316,11 @@
   cursor: default;
 }
 
+.button:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
 .button.primary {
   border-width: 1px;
   border-color: var(--dsw-alias-state-business-primary);
@@ -377,8 +382,8 @@
 }
 
 .zoomButton {
-  width: 22px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--dsw-radius-xs);
   border: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
@@ -387,6 +392,11 @@
   font-size: 12px;
   line-height: 1;
   cursor: pointer;
+}
+
+.zoomButton:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
 }
 
 .zoomLabel {

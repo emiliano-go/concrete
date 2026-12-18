@@ -140,7 +140,7 @@ function DayCell({
 
 function DayList({ tasks }: { readonly tasks: readonly Task[] }) {
   if (tasks.length === 0) {
-    return <p className={css.empty}>Nothing is scheduled for this day.</p>
+    return <p className={css.empty} data-state="empty">Nothing is scheduled for this day.</p>
   }
   return (
     <ul className={css.events}>
@@ -251,7 +251,9 @@ export function PagesCalendar() {
           <span className={css.statLabel}>Days with entries</span>
         </div>
       </div>
-      {status === 'ready' ? <Month tasks={tasks} today={today} /> : <p className={css.empty}>{notice(status, reason)}</p>}
+      {status === 'ready'
+        ? <Month tasks={tasks} today={today} />
+        : <p className={css.empty} data-state={status}>{notice(status, reason)}</p>}
     </div>
   )
 }

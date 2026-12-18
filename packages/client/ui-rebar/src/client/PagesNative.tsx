@@ -118,8 +118,8 @@ function notice(status: string, reason: string): string {
 }
 
 function body(status: string, reason: string, rows: readonly unknown[], name: string): ReactNode {
-  if (status !== 'ready') return <p className={css.empty}>{notice(status, reason)}</p>
-  if (rows.length === 0) return <p className={css.empty}>{notice(status, reason)}</p>
+  if (status !== 'ready') return <p className={css.empty} data-state={status}>{notice(status, reason)}</p>
+  if (rows.length === 0) return <p className={css.empty} data-state="empty">{notice(status, reason)}</p>
   return <Cards rows={rows} name={name} />
 }
 

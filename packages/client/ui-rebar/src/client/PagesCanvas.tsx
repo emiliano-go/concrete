@@ -109,7 +109,7 @@ export function PagesCanvas() {
             </div>
             <div className={css.panel}>
               {state.status === 'loading' ? (
-                <p className={css.empty}>Reading your Canvas feed...</p>
+                <p className={css.empty} data-state="loading">Reading your Canvas feed...</p>
               ) : state.items.length === 0 ? (
                 <div className={css.emptyBlock}>
                   <p className={css.emptyText}>No upcoming Canvas work was returned.</p>
