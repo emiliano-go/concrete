@@ -106,6 +106,18 @@ describe('the gate chip', () => {
     expect(actions.submit).toHaveBeenCalledOnce()
   })
 
+  it('names the gate group and explains a gate with nowhere to send', () => {
+    const snapshot = snapshotOf(node(1, ASK))
+    const useChat = ((selector: (value: ChatSnapshot) => unknown) => selector(snapshot)) as GateChipProps['useChat']
+    const { container } = render(<GateChip {...footer(1)} useChat={useChat} useInput={useInputFor('')} />)
+    const group = within(container).getByRole('group', { name: 'Pending approval' })
+    for (const name of ['Confirm', 'Decline']) {
+      const button = within(group).getByRole('button', { name }) as HTMLButtonElement
+      expect(button.disabled).toBe(true)
+      expect(button.title).toContain('composer')
+    }
+  })
+
   it('hides once the person types over the gate', () => {
     const snapshot = snapshotOf(node(1, ASK))
     const useChat = ((selector: (value: ChatSnapshot) => unknown) => selector(snapshot)) as GateChipProps['useChat']

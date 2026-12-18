@@ -116,18 +116,21 @@ export function GateChip({ turn, inputActions, useChat, useInput }: GateChipProp
   const parts = gate.split('|')
   const send = parts[1] ?? ''
   const label = parts[0] ?? send
+  const blocked = inputActions === undefined
   return (
-    <span className={css.root} data-rebar-gate>
+    <span className={css.root} role="group" aria-label="Pending approval" data-rebar-gate>
       <button
         type="button"
         className={css.primary}
-        disabled={inputActions === undefined}
+        disabled={blocked}
+        title={blocked ? 'The composer is not ready for an answer yet' : undefined}
         onClick={() => { press(send) }}
       >{label}</button>
       <button
         type="button"
         className={css.muted}
-        disabled={inputActions === undefined}
+        disabled={blocked}
+        title={blocked ? 'The composer is not ready for an answer yet' : undefined}
         onClick={() => { press('decline') }}
       >Decline</button>
     </span>

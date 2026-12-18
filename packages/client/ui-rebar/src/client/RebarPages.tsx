@@ -114,6 +114,7 @@ function Layer({ route }: { route: RebarRoute }) {
               key={module.id}
               type="button"
               className={tabClass(module.matches(route))}
+              aria-current={module.matches(route) ? 'page' : undefined}
               onClick={() => { openPage(module.route) }}
             >
               {module.title}

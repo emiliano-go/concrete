@@ -36,3 +36,9 @@
   background: var(--dsw-alias-brand-primary, var(--dsw-alias-state-business-primary));
   opacity: 0.8;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+}
