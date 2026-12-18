@@ -6,6 +6,7 @@ import {
   IconCheckCircleOutlineRegular, IconRefreshOutlineRegular, IconRightUpOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { connectCanvas, disconnectCanvas, loadCanvas, useCanvas, type CanvasItem } from './canvas.ts'
+import { externalHref } from './links.ts'
 import css from './Pages.module.css'
 
 function dueText(iso: string): string {
@@ -37,8 +38,8 @@ function DueRow({ item }: { readonly item: CanvasItem }) {
           <span>{dueText(item.dueAt)}</span>
         </div>
       </div>
-      {item.url === '' ? null : (
-        <a className={css.iconLink} href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.title} in Canvas`}>
+      {externalHref(item.url) === undefined ? null : (
+        <a className={css.iconLink} href={externalHref(item.url)} target="_blank" rel="noreferrer" aria-label={`Open ${item.title} in Canvas`}>
           <IconRightUpOutlineRegular size={14} />
         </a>
       )}

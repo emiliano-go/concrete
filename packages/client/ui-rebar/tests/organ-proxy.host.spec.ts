@@ -5,13 +5,15 @@
  */
 import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
+import { connect } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { Context } from '@deepseek-ai/cordis'
 import WebServer from '@deepseek-ai/dsh-host-webserver'
 import { LlmRuntime } from '@deepseek-ai/dsh-llm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  apply, DEFAULT_ORGAN_ORIGIN, inject, organOrigin, ORGAN_ORIGIN_ENV, ORGAN_ROUTE, ORGAN_TIMEOUT_MS,
+  apply, DEFAULT_ORGAN_ORIGIN, inject, MAX_PROXY_BODY, organOrigin, ORGAN_ORIGIN_ENV, ORGAN_ROUTE,
+  ORGAN_TIMEOUT_MS,
 } from '../src/index.ts'
 
 /** One request the fake engine saw. */
@@ -62,6 +64,20 @@ async function dashboard(): Promise<{ ctx: Context; origin: string }> {
   await ctx.plugin(LlmRuntime)
   await ctx.plugin({ inject, apply })
   return { ctx, origin: ctx.webServer.getOrigin() }
+}
+
+/** Send one raw request line, bypassing fetch's own URL parsing, and return the whole answer. */
+async function raw(origin: string, requestLine: string): Promise<string> {
+  const url = new URL(origin)
+  return await new Promise((resolve, reject) => {
+    const socket = connect(Number(url.port), url.hostname, () => {
+      socket.write(`${requestLine}\r\nHost: ${url.host}\r\nConnection: close\r\n\r\n`)
+    })
+    let answer = ''
+    socket.on('data', (chunk) => { answer += String(chunk) })
+    socket.on('end', () => { resolve(answer) })
+    socket.on('error', reject)
+  })
 }
 
 describe('the organ proxy', () => {
@@ -122,5 +138,61 @@ describe('the organ proxy', () => {
   it('defaults to the loopback engine and accepts a deployment override', () => {
     expect(organOrigin({})).toBe(DEFAULT_ORGAN_ORIGIN)
     expect(organOrigin({ [ORGAN_ORIGIN_ENV]: '  https://engine.example.com/  ' })).toBe('https://engine.example.com')
+  })
+
+  it('keeps an absolute-form or protocol-relative target on the engine origin', async () => {
+    const engineSeen: string[] = []
+    const upstream = await engine((request, res) => {
+      engineSeen.push(request.url ?? '')
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{"ok":true}')
+    })
+    const otherSeen: string[] = []
+    const other = createServer((req, res) => {
+      otherSeen.push(req.url ?? '')
+      res.writeHead(200)
+      res.end('other')
+    })
+    engines.push(other)
+    other.listen(0, '127.0.0.1')
+    await once(other, 'listening')
+    const otherPort = (other.address() as AddressInfo).port
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    const { ctx, origin } = await dashboard()
+    try {
+      // A proxy-form request target names the host the client wants; the proxy
+      // must forward only its path, never fetch that host.
+      expect((await raw(origin, `GET http://127.0.0.1:${String(otherPort)}/v1/rebar/records HTTP/1.1`))
+        .split('\r\n')[0]).toBe('HTTP/1.1 200 OK')
+      expect((await raw(origin, `GET //127.0.0.1:${String(otherPort)}/v1/rebar/records HTTP/1.1`))
+        .split('\r\n')[0]).toBe('HTTP/1.1 200 OK')
+      expect(engineSeen).toEqual(['/v1/rebar/records', '/v1/rebar/records'])
+      expect(otherSeen).toEqual([])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('refuses a body over the limit instead of buffering it', async () => {
+    const seen: Seen[] = []
+    const upstream = await engine((request, res) => {
+      seen.push(request)
+      res.writeHead(200)
+      res.end('{}')
+    })
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    const { ctx, origin } = await dashboard()
+    try {
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: 'x'.repeat(MAX_PROXY_BODY + 1),
+      })
+      expect(response.status).toBe(413)
+      expect(await response.json()).toEqual({ error: 'request body too large', limit: MAX_PROXY_BODY })
+      expect(seen).toEqual([])
+    } finally {
+      await ctx.fiber.dispose()
+    }
   })
 })

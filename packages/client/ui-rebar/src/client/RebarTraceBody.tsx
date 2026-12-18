@@ -17,6 +17,7 @@ import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/clien
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useGateVanish } from './gateState.ts'
 import { markGateAnswer } from './gateAnswer.ts'
+import { externalHref } from './links.ts'
 import { parseLoomTrace, parseTraceText, readableReasoning, toneOf, type RebarTrace, type RebarTraceEvent, type RebarUiAffordance } from './trace.ts'
 import css from './RebarTrace.module.css'
 
@@ -228,9 +229,9 @@ function Affordances({ ui, inputActions, draft }: {
           {cites.map((cite, index) => {
             const label = String(cite.label ?? cite.path ?? '')
             const path = String(cite.path ?? '')
-            const external = /^https?:\/\//.test(path)
-            return external
-              ? <a key={index} className={css.cite} href={path} target="_blank" rel="noreferrer noopener">{label}</a>
+            const external = externalHref(path)
+            return external !== undefined
+              ? <a key={index} className={css.cite} href={external} target="_blank" rel="noreferrer noopener">{label}</a>
               : <span key={index} className={css.cite} title={path}>{label}</span>
           })}
         </div>

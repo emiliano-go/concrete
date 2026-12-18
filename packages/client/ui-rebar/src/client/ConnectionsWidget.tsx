@@ -3,6 +3,7 @@
  */
 import { IconRightUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useConnections, type DashboardConnectionItem } from './connections.ts'
+import { externalHref } from './links.ts'
 import { openPage } from './pagesRoute.ts'
 import css from './Pages.module.css'
 
@@ -16,9 +17,10 @@ function dateText(value: string): string {
 }
 
 function linkFor(item: DashboardConnectionItem) {
-  if (item.url === '') return null
+  const href = externalHref(item.url)
+  if (href === undefined) return null
   return (
-    <a className={css.iconLink} href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.title}`}>
+    <a className={css.iconLink} href={href} target="_blank" rel="noreferrer" aria-label={`Open ${item.title}`}>
       <IconRightUpOutlineRegular size={14} />
     </a>
   )

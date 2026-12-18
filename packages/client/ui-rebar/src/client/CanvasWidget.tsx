@@ -1,6 +1,7 @@
 /** Dashboard overview widget for the connected Canvas feed. */
 import { IconRightUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useCanvas } from './canvas.ts'
+import { externalHref } from './links.ts'
 import { openPage } from './pagesRoute.ts'
 import css from './Pages.module.css'
 
@@ -45,8 +46,8 @@ export function CanvasWidget() {
                     {item.title}
                     {item.courseName === '' ? null : <span className={css.rowNote}>{item.courseName}</span>}
                   </span>
-                  {item.url === '' ? null : (
-                    <a className={css.iconLink} href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.title} in Canvas`}>
+                  {externalHref(item.url) === undefined ? null : (
+                    <a className={css.iconLink} href={externalHref(item.url)} target="_blank" rel="noreferrer" aria-label={`Open ${item.title} in Canvas`}>
                       <IconRightUpOutlineRegular size={14} />
                     </a>
                   )}

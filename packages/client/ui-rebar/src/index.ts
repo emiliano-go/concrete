@@ -40,6 +40,9 @@ export const ORGAN_ORIGIN_ENV = 'REBAR_ORGAN_ORIGIN'
 /** The engine's patience, mirrored so a widget never waits longer than the page does. */
 export const ORGAN_TIMEOUT_MS = 4000
 
+/** The largest request body the proxy buffers before refusing it, matching the engine's own default. */
+export const MAX_PROXY_BODY = 8 * 1024 * 1024
+
 /**
  * Headers that belong to one connection and must not be copied to the other.
  * `host` and `content-length` describe the incoming message rather than the
@@ -50,6 +53,15 @@ const HOP_BY_HOP: ReadonlySet<string> = new Set([
   'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
   'te', 'trailer', 'transfer-encoding', 'upgrade',
   'host', 'content-length', 'accept-encoding',
+])
+
+/**
+ * Request headers that carry the dashboard's own credentials and are for this
+ * server, not the engine: forwarding them would hand a Cloudflare Access token
+ * or a dashboard cookie to whatever the proxy target is.
+ */
+const CREDENTIAL_HEADERS: ReadonlySet<string> = new Set([
+  'cookie', 'cf-access-jwt-assertion',
 ])
 
 /**
@@ -67,11 +79,39 @@ export function organOrigin(env: NodeJS.ProcessEnv = process.env): string {
   return configured.replace(/\/+$/, '')
 }
 
-/** Read a request body to one buffer; dashboard payloads are small JSON documents. */
-async function readBody(req: IncomingMessage): Promise<Buffer> {
-  const chunks: Buffer[] = []
-  for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string))
-  return Buffer.concat(chunks)
+/**
+ * Read a request body to one buffer, bounded by {@link MAX_PROXY_BODY}.
+ *
+ * The bound is enforced while reading rather than from `content-length`,
+ * which a chunked request does not have to declare. Once the body is over the
+ * limit the remaining bytes are discarded as they arrive, so the connection
+ * stays healthy while memory stops growing.
+ * @param req - the incoming dashboard request.
+ * @param limit - largest accepted body in bytes.
+ * @returns the body, or null when it exceeded the limit.
+ */
+async function readBody(req: IncomingMessage, limit: number = MAX_PROXY_BODY): Promise<Buffer | null> {
+  return await new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    let tooLarge = false
+    const onData = (chunk: Buffer | string): void => {
+      if (tooLarge) return
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      size += buffer.length
+      if (size > limit) {
+        tooLarge = true
+        chunks.length = 0
+        req.off('data', onData)
+        req.resume()
+        return
+      }
+      chunks.push(buffer)
+    }
+    req.on('data', onData)
+    req.once('end', () => { resolve(tooLarge ? null : Buffer.concat(chunks)) })
+    req.once('error', reject)
+  })
 }
 
 /** Answer with JSON, unless the client already went away. */
@@ -106,15 +146,30 @@ export async function proxyOrgan(
   const controller = new AbortController()
   const timer = setTimeout(() => { controller.abort() }, ORGAN_TIMEOUT_MS)
   try {
-    const target = new URL(req.url ?? '/', origin)
+    // Resolve the request target on its own first. A request line may be an
+    // absolute URL or a protocol-relative one (`GET http://host/v1/rebar`),
+    // and passing that straight to `new URL(..., origin)` would fetch the
+    // client's host instead of the engine: an SSRF reachable from the
+    // dashboard. Only the path and query are kept, and they are resolved
+    // against the configured engine origin.
+    const incoming = new URL(req.url ?? '/', 'http://rebar-proxy.invalid')
+    if (incoming.pathname !== ORGAN_ROUTE && !incoming.pathname.startsWith(`${ORGAN_ROUTE}/`)) {
+      json(res, 404, { error: 'unknown rebar route' })
+      return
+    }
+    const target = new URL(`${incoming.pathname}${incoming.search}`, origin)
     const headers = new Headers()
     for (const [name, value] of Object.entries(req.headers)) {
-      if (value === undefined || HOP_BY_HOP.has(name)) continue
+      if (value === undefined || HOP_BY_HOP.has(name) || CREDENTIAL_HEADERS.has(name)) continue
       for (const item of Array.isArray(value) ? value : [value]) headers.append(name, item)
     }
     headers.set('x-rebar-ui', '1')
     const method = req.method ?? 'GET'
     const body = method === 'GET' || method === 'HEAD' ? Buffer.alloc(0) : await readBody(req)
+    if (body === null) {
+      json(res, 413, { error: 'request body too large', limit: MAX_PROXY_BODY })
+      return
+    }
     const upstream = await fetch(target, {
       method,
       headers,
