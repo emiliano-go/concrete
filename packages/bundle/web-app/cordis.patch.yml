@@ -195,6 +195,21 @@
           - 'exec "$HOME/.local/share/rebar-math/prover/serve"'
         toolCallTimeoutMs: 300000
 
+    # The code model as a served tool: the same byte model over source files,
+    # with review, outline, explanation, scaffolding and generation beside a
+    # status call. scripts/rebar-code-setup.sh installs the checkout this row
+    # starts, and a machine without that checkout fails this row alone.
+    - id: mcp-server-rebar-code
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: rebar-code
+        transport: stdio
+        command: bash
+        args:
+          - -c
+          - 'exec "$HOME/.local/share/rebar-code/codegen/serve"'
+        toolCallTimeoutMs: 300000
+
     # MCP connector accounts on the Plugins page; connectors register their
     # OAuth server with `ctx.mcpAccounts`.
     - id: mcp-account

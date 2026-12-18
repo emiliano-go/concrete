@@ -10,10 +10,12 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { CALENDAR_HASH, parseRoute, routeHash } from '../src/client/pagesRoute.ts'
 import { PagesCalendar } from '../src/client/PagesCalendar.tsx'
 import { PagesCapabilities } from '../src/client/PagesCapabilities.tsx'
+import { PagesCode } from '../src/client/PagesCode.tsx'
 import { PagesMemory } from '../src/client/PagesMemory.tsx'
 import { PagesHub } from '../src/client/PagesHub.tsx'
 import { PagesNative } from '../src/client/PagesNative.tsx'
 import { PagesTracked, PagesTrackedTool } from '../src/client/PagesTracked.tsx'
+import { CODE_TOOLS } from '../src/client/codeTools.ts'
 import { setSource } from '../src/client/sources.ts'
 import { title, words } from '../src/client/labels.ts'
 import { monthGrid, monthTitle, shiftMonth } from '../src/client/month.ts'
@@ -49,6 +51,7 @@ describe('the address book', () => {
       { kind: 'native', page: 'models' } as const,
       { kind: 'native', page: 'plugins' } as const,
       { kind: 'math', name: 'math_ask' } as const,
+      { kind: 'code', name: 'code_review' } as const,
     ]
     for (const route of routes) expect(parseRoute(routeHash(route))).toEqual(route)
   })
@@ -66,7 +69,7 @@ describe('the address book', () => {
 describe('the month grid', () => {
   it('draws Monday-first weeks that include the month', () => {
     const weeks = monthGrid('2026-12')
-    expect(weeks.every((week) => week.length === 7)).toBe(true)
+    expect(weeks.every(week => week.length === 7)).toBe(true)
     expect(weeks[0]?.[0]).toBe('2026-11-30')
     expect(weeks.flat()).toContain('2026-12-08')
     expect(weeks.flat()).not.toContain('2027-01-04')
@@ -118,7 +121,7 @@ describe('a native surface', () => {
 })
 
 describe('the overview', () => {
-  it('offers a page per native surface and per math tool', async () => {
+  it('offers a page per native surface and per math or code tool', async () => {
     setSource('schedule', async () => [TASK])
     setSource('plugins', async () => [{ name: 'ui-rebar' }])
     render(<PagesHub />)
@@ -126,6 +129,18 @@ describe('the overview', () => {
     expect(screen.getByText('Models')).toBeTruthy()
     expect(screen.getByText('Plugins')).toBeTruthy()
     expect(screen.getByText('Math Ask')).toBeTruthy()
+    expect(screen.getByText('Code Review')).toBeTruthy()
+  })
+})
+
+describe('a code tool page', () => {
+  it('draws its arguments and its honest limits', () => {
+    const review = CODE_TOOLS.find(tool => tool.name === 'code_review')
+    expect(review).toBeDefined()
+    render(<PagesCode tool={review!} />)
+    expect(screen.getByText('Code Review')).toBeTruthy()
+    expect(screen.getByText('path')).toBeTruthy()
+    expect(screen.getByText(/Nothing here edits/)).toBeTruthy()
   })
 })
 
@@ -343,6 +358,7 @@ describe('display names', () => {
   it('capitalises a stored key without touching the rest', () => {
     expect(title('lunch')).toBe('Lunch')
     expect(words('math_prove')).toBe('Math Prove')
+    expect(words('code_review')).toBe('Code Review')
     expect(words('crm')).toBe('Crm')
   })
 })

@@ -8,6 +8,7 @@
  * call recorded before the server advertised that output carries no data, and
  * the row then shows the prose alone rather than guessing at a verdict.
  */
+import { list, record, text } from './jsonValue.ts'
 
 /** How a call ended: closed, still open, or never read as a claim at all. */
 export type MathVerdict = 'closed' | 'open' | 'refused'
@@ -55,36 +56,6 @@ const NOTHING: MathOutcome = {
   unresolved: [],
   shape: '',
   needs: '',
-}
-
-/**
- * A JSON object, or null for anything else.
- * @param value - a value from the call's metadata, of unknown shape.
- * @returns the value as a record, or null when it is not one.
- */
-function record(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== 'object') return null
-  if (value === null) return null
-  if (Array.isArray(value)) return null
-  return value as Record<string, unknown>
-}
-
-/**
- * A string, or '' for a value that is not one.
- * @param value - a field of unknown type.
- * @returns the field when it is a string, else ''.
- */
-function text(value: unknown): string {
-  return typeof value === 'string' ? value : ''
-}
-
-/**
- * An array, or an empty one for a value that is not one.
- * @param value - a field of unknown type.
- * @returns the field when it is an array, else [].
- */
-function list(value: unknown): readonly unknown[] {
-  return Array.isArray(value) ? value : []
 }
 
 /**
