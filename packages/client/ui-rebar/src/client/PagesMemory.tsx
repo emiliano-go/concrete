@@ -100,7 +100,7 @@ export function PagesMemory() {
             <p className={css.pageSub}>What the organ remembers, across its four systems.</p>
           </div>
         </div>
-        <p className={css.empty}>{notice}</p>
+        <p className={css.empty} data-state={memory.status === 'error' ? 'error' : 'loading'}>{notice}</p>
       </div>
     )
   }
@@ -113,7 +113,7 @@ export function PagesMemory() {
             <p className={css.pageSub}>What the organ remembers, across its four systems.</p>
           </div>
         </div>
-        <p className={css.empty}>The organ answered with no memory in it.</p>
+        <p className={css.empty} data-state="empty">The organ answered with no memory in it.</p>
       </div>
     )
   }
@@ -126,7 +126,7 @@ export function PagesMemory() {
             <p className={css.pageSub}>What the organ remembers, across its four systems.</p>
           </div>
         </div>
-        <p className={css.empty}>{answer.error}</p>
+        <p className={css.empty} data-state="error">{answer.error}</p>
         {answer.store === '' ? null : <p className={css.hint}>{answer.store}</p>}
       </div>
     )

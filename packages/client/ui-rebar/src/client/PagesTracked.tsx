@@ -234,7 +234,7 @@ export function PagesTracked() {
         </div>
       </div>
       {records.status !== 'ready' && (
-        <p className={css.empty}>{notice(records.status, records.reason)}</p>
+        <p className={css.empty} data-state={records.status}>{notice(records.status, records.reason)}</p>
       )}
       {TOOL_GROUPS.map(group => (
         <section key={group.title} className={css.block}>
@@ -291,7 +291,9 @@ export function PagesTrackedTool({ tool }: { readonly tool: string }) {
         <div className={css.pageHead}>
           <div><h1 className={css.h1}>{toolName(tool)}</h1></div>
         </div>
-        <p className={css.empty}>{notice(records.status, records.reason)}</p>
+        <p className={css.empty} data-state={records.status === 'ready' ? 'empty' : records.status}>
+          {notice(records.status, records.reason)}
+        </p>
       </div>
     )
   }
@@ -306,7 +308,7 @@ export function PagesTrackedTool({ tool }: { readonly tool: string }) {
       </div>
       {meta === undefined ? null : <SayIt sample={meta.sample} />}
       {stored.records.length === 0
-        ? <p className={css.empty}>Nothing stored here yet.</p>
+        ? <p className={css.empty} data-state="empty">Nothing stored here yet.</p>
         : <Table tool={stored} />}
     </div>
   )

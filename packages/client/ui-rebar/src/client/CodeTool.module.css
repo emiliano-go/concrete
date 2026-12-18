@@ -21,28 +21,28 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  opacity: 0.65;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .goal {
   font-size: 12px;
   overflow-wrap: anywhere;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--dsw-radius-xs);
   background: color-mix(in oklab, currentColor 7%, transparent);
 }
 
 .failure {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--dsw-alias-state-error-primary);
 }
 
 /* The verdict a call recorded as data: fine, worth a look, or failed. */
 .verdict {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--dsw-radius-xs);
   background: color-mix(in oklab, currentColor 7%, transparent);
 }
 
@@ -62,7 +62,7 @@
 .summary {
   font-size: 11.5px;
   line-height: 1.45;
-  opacity: 0.8;
+  color: var(--dsw-alias-label-secondary);
   overflow-wrap: anywhere;
   min-width: 0;
 }
@@ -87,7 +87,7 @@
 .where {
   font-size: 10.5px;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--dsw-radius-xs);
   background: color-mix(in oklab, currentColor 8%, transparent);
   overflow-wrap: anywhere;
 }
@@ -97,7 +97,7 @@
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  opacity: 0.6;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .message {
@@ -115,9 +115,9 @@
 }
 
 .chip {
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--dsw-radius-xs);
   border: 0.5px solid color-mix(in oklab, currentColor 18%, transparent);
   overflow-wrap: anywhere;
 }

@@ -97,6 +97,24 @@
   outline-offset: 1px;
 }
 
+/* Every control on the page enters from the keyboard the same way: one ring,
+   the theme's width and colour, offset so it never sits on the control's own
+   border. */
+.crumbLink:focus-visible,
+.action:focus-visible,
+.primary:focus-visible,
+.calCell:focus-visible,
+.calStep:focus-visible,
+.proactiveMiniButton:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+/* A day cell is flush with its neighbours, so its ring turns inward. */
+.calCell:focus-visible {
+  outline-offset: -2px;
+}
+
 .spacer { flex: 1; }
 
 /* ---------- the sheet every page shares ---------- */
@@ -415,6 +433,58 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+/* A read in flight and a settled empty page are different states, so they do
+   not look the same: loading carries one breathing dot, a failure carries the
+   error edge, and a finished empty page stays quiet. */
+.empty[data-state='loading'],
+.empty[data-state='waiting'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+.empty[data-state='loading']::before,
+.empty[data-state='waiting']::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: currentColor;
+  animation: page-breathe 1.15s ease-in-out infinite;
+}
+
+.empty[data-state='error'] {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-state-error-primary);
+  border-radius: var(--dsw-radius-md);
+  color: var(--dsw-alias-state-error-primary);
+  text-align: left;
+  line-height: 1.55;
+}
+
+@keyframes page-breathe {
+  0%, 72%, 100% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+  36% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty[data-state='loading']::before,
+  .empty[data-state='waiting']::before {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
 /* A state-coloured border stays a real border, so it keeps the 1px weight. */
 .error {
   margin: 16px 0 0;
@@ -486,6 +556,10 @@
   .chrome { padding-top: 22px; }
   .sheet { padding: 20px var(--page-inset) 80px; }
   .top { gap: 8px; }
+  /* The phrase, its hint and its button stop sharing one line: on a phone the
+     hint wraps instead of squeezing the sentence it explains. */
+  .callout { flex-wrap: wrap; }
+  .hint { white-space: normal; }
   .grid { grid-template-columns: 1fr; }
   .kv { grid-template-columns: 1fr; }
   .kvKey { border-bottom: none; padding-bottom: 0; }
@@ -1066,6 +1140,14 @@
   transition: background 120ms ease, border-color 120ms ease;
 }
 
+/* The track stays 34x20, but the target is 24px tall: a pointer that misses
+   the thin track by a couple of pixels still toggles it. */
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+
 @media (hover: hover) {
   .switch:hover {
     border-color: var(--dsw-alias-border-l3);
@@ -1073,7 +1155,7 @@
 }
 
 .switch:focus-visible {
-  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color);
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 2px;
 }
 
@@ -1113,6 +1195,9 @@
 /* The tools under the doors are links, not another row of buttons: a boxed chip
    here would compete with the panels above and read as a second toolbar. */
 .linkChip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   padding: 3px 0;
   border: none;
   background: none;
@@ -1453,8 +1538,11 @@
   transition: opacity 120ms ease;
 }
 
-.taskCard:hover .taskTools,
 .taskCard:focus-within .taskTools { opacity: 1; }
+
+@media (hover: hover) {
+  .taskCard:hover .taskTools { opacity: 1; }
+}
 
 .taskNotes {
   margin: 0;
@@ -1563,8 +1651,11 @@
   transition: opacity 120ms ease, color 120ms ease;
 }
 
-.boardColumn:hover .columnRemove,
 .boardColumn:focus-within .columnRemove { opacity: 1; }
+
+@media (hover: hover) {
+  .boardColumn:hover .columnRemove { opacity: 1; }
+}
 
 @media (hover: hover) {
   .columnRemove:hover { color: var(--dsw-alias-state-error-primary); }
@@ -1634,24 +1725,26 @@
   font-size: 13.5px;
   line-height: 19px;
   font-weight: 600;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .toolMeta {
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .toolBadge {
   flex: none;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   corner-shape: round;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -1679,7 +1772,7 @@
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
   font-family: var(--ds-font-family-code);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .toolFoot {
@@ -1703,7 +1796,7 @@
 .toolNoTable {
   flex: none;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.05em;
 }
 
@@ -2250,6 +2343,7 @@
 }
 
 .proactiveMiniButton {
+  min-height: 24px;
   padding: 2px 7px;
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-sm);
@@ -2259,8 +2353,10 @@
   cursor: pointer;
 }
 
-.proactiveMiniButton:hover {
-  color: var(--dsw-alias-label-primary);
+@media (hover: hover) {
+  .proactiveMiniButton:hover {
+    color: var(--dsw-alias-label-primary);
+  }
 }
 
 .proactiveMiniButton:disabled {
