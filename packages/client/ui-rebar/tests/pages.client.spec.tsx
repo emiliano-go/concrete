@@ -64,6 +64,13 @@ describe('the address book', () => {
     expect(parseRoute('#/elsewhere')).toBeNull()
     expect(CALENDAR_HASH).toBe('#/rebar/calendar')
   })
+
+  it('keeps a malformed encoded segment instead of throwing', () => {
+    // A truncated or hand-edited URL is ordinary address-bar chaos.
+    expect(() => parseRoute('#/rebar/math/%E0%A4%A')).not.toThrow()
+    expect(parseRoute('#/rebar/math/%E0%A4%A')).toEqual({ kind: 'math', name: '%E0%A4%A' })
+    expect(parseRoute('#/rebar/tracked/%')).toEqual({ kind: 'tool', tool: '%' })
+  })
 })
 
 describe('the month grid', () => {

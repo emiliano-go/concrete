@@ -9,7 +9,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import { GateChip, type GateChipProps } from '../src/client/GateChip.tsx'
-import { gateAnswerDefinition } from '../src/client/gateAnswer.ts'
+import { gateAnswerDefinition, markGateAnswer } from '../src/client/gateAnswer.ts'
 import { apply } from '../src/client/index.ts'
 
 afterEach(cleanup)
@@ -28,6 +28,14 @@ function node(turn: number, text: string): unknown {
 /** A snapshot whose only claim is the node map the chip reads. */
 function snapshotOf(...nodes: unknown[]): ChatSnapshot {
   return { nodes: new Map(nodes.map((item, index) => [`n${index}`, item])) } as unknown as ChatSnapshot
+}
+
+/** The durable user message a gate answer leaves in its Turn. */
+function answerNode(turn: number, rpcId: string): unknown {
+  return {
+    location: { kind: 'step', turn: { turn }, step: { turn, step: 1 } },
+    data: { kind: 'user', source: { kind: 'user', rpcId } },
+  }
 }
 
 /** The owner props of one Turn footer. */
@@ -91,6 +99,25 @@ describe('the gate chip', () => {
     expect(actions.submit).toHaveBeenCalledWith({ hidden: expect.any(Function) })
     // The spent gate is gone, so it cannot answer a second time.
     expect(within(container).queryByRole('button')).toBeNull()
+  })
+
+  it('does not offer an answered gate again after the footer remounts', () => {
+    // A session switch or reload mounts a fresh chip: its own spent state is
+    // gone, and only the durable answer row can say this Turn was answered.
+    markGateAnswer('answered-rpc')
+    const snapshot = snapshotOf(node(1, ASK), answerNode(1, 'answered-rpc'))
+    const useChat = ((selector: (value: ChatSnapshot) => unknown) => selector(snapshot)) as GateChipProps['useChat']
+    const actions = { setDraft: vi.fn(), submit: vi.fn() }
+    const first = render(
+      <GateChip {...footer(1)} inputActions={actions as never} useChat={useChat} useInput={useInputFor('')} />,
+    )
+    expect(within(first.container).queryByRole('button', { name: 'Confirm' })).toBeNull()
+    first.unmount()
+    const again = render(
+      <GateChip {...footer(1)} inputActions={actions as never} useChat={useChat} useInput={useInputFor('')} />,
+    )
+    expect(within(again.container).queryByRole('button', { name: 'Confirm' })).toBeNull()
+    expect(within(again.container).queryByRole('button', { name: 'Decline' })).toBeNull()
   })
 
   it('declines with the muted button', async () => {

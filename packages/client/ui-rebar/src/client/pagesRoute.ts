@@ -55,6 +55,21 @@ function isNativePage(value: string): value is NativePage {
 }
 
 /**
+ * Decode one address segment, keeping the raw text when it is not valid
+ * percent-encoding: a hand-edited or truncated URL must not throw during boot
+ * or a hash change.
+ * @param value - the raw segment.
+ * @returns the decoded segment, or the raw one when decoding fails.
+ */
+function decodeSegment(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+/**
  * The page the hash names.
  * @param hash - a `location.hash` value, with or without the leading `#`.
  * @returns the route, or null when the hash is not a rebar page.
@@ -66,13 +81,13 @@ export function parseRoute(hash: string): RebarRoute | null {
   if (rest === '' || rest === '/') return { kind: 'hub' }
   const parts = rest.split('/').filter(part => part !== '')
   if (parts.length === 2 && parts[0] === 'math') {
-    return { kind: 'math', name: decodeURIComponent(parts[1] ?? '') }
+    return { kind: 'math', name: decodeSegment(parts[1] ?? '') }
   }
   if (parts.length === 2 && parts[0] === 'code') {
     return { kind: 'code', name: decodeURIComponent(parts[1] ?? '') }
   }
   if (parts.length === 2 && parts[0] === TRACKED_SEGMENT) {
-    return { kind: 'tool', tool: decodeURIComponent(parts[1] ?? '') }
+    return { kind: 'tool', tool: decodeSegment(parts[1] ?? '') }
   }
   if (parts.length !== 1) return { kind: 'missing', path }
   const only = parts[0] ?? ''
