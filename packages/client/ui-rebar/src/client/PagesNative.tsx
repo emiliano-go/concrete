@@ -127,9 +127,12 @@ function body(status: string, reason: string, rows: readonly unknown[], name: st
 export function PagesNative({
   name,
   heading,
+  before,
 }: {
   readonly name: string
   readonly heading: string
+  /** A surface of the same page that belongs above the Host's rows. */
+  readonly before?: ReactNode
 }) {
   const { rows, status, reason } = useSource(name)
   return (
@@ -142,6 +145,7 @@ export function PagesNative({
           </p>
         </div>
       </div>
+      {before}
       {body(status, reason, rows, name)}
     </div>
   )

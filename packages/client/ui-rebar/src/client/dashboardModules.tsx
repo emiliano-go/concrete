@@ -14,6 +14,7 @@ import { PagesHub } from './PagesHub.tsx'
 import { PagesMemory } from './PagesMemory.tsx'
 import { PagesNative } from './PagesNative.tsx'
 import { PagesTools } from './PagesTools.tsx'
+import { ModelSettings } from './ModelSettings.tsx'
 import type { RebarRoute } from './pagesRoute.ts'
 
 /** One addressable dashboard page. */
@@ -30,7 +31,7 @@ export interface DashboardModule {
 }
 
 function ModelsPage() {
-  return <PagesNative name="models" heading="Models" />
+  return <PagesNative name="models" heading="Models" before={<ModelSettings />} />
 }
 
 function PluginsPage() {
