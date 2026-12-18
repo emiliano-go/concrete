@@ -2384,10 +2384,22 @@
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 10px;
   align-items: end;
+  margin: 0;
+  min-width: 0;
   padding: 12px;
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-bg-base);
+}
+
+.proactiveTaskForm legend {
+  grid-column: 1 / -1;
+}
+
+fieldset.proactiveTasksSection {
+  margin: 0;
+  min-width: 0;
+  border: 0;
 }
 
 .proactiveTaskForm .inlineError,
