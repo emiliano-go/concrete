@@ -30,6 +30,7 @@ export type RebarRoute =
   | { readonly kind: 'tool'; readonly tool: string }
   | { readonly kind: 'native'; readonly page: NativePage }
   | { readonly kind: 'math'; readonly name: string }
+  | { readonly kind: 'code'; readonly name: string }
   | { readonly kind: 'missing'; readonly path: string }
 
 /** Prefix every rebar page shares. */
@@ -67,6 +68,9 @@ export function parseRoute(hash: string): RebarRoute | null {
   if (parts.length === 2 && parts[0] === 'math') {
     return { kind: 'math', name: decodeURIComponent(parts[1] ?? '') }
   }
+  if (parts.length === 2 && parts[0] === 'code') {
+    return { kind: 'code', name: decodeURIComponent(parts[1] ?? '') }
+  }
   if (parts.length === 2 && parts[0] === TRACKED_SEGMENT) {
     return { kind: 'tool', tool: decodeURIComponent(parts[1] ?? '') }
   }
@@ -101,6 +105,7 @@ export function routeHash(route: RebarRoute): string {
     case 'tool': return `#${REBAR_PREFIX}/${TRACKED_SEGMENT}/${encodeURIComponent(route.tool)}`
     case 'native': return `#${REBAR_PREFIX}/${route.page}`
     case 'math': return `#${REBAR_PREFIX}/math/${encodeURIComponent(route.name)}`
+    case 'code': return `#${REBAR_PREFIX}/code/${encodeURIComponent(route.name)}`
     case 'missing': return `#${route.path}`
   }
 }

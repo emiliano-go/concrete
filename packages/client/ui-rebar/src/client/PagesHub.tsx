@@ -12,6 +12,7 @@ import {
   IconClockOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconPluginPinwheelOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { words } from './labels.ts'
+import { CODE_GROUP_TITLE, CODE_TOOLS } from './codeTools.ts'
 import { MATH_GROUP_TITLE, MATH_TOOLS } from './mathTools.ts'
 import { sendDraft } from './pagesBridge.ts'
 import { closePage, openPage, type RebarRoute } from './pagesRoute.ts'
@@ -465,6 +466,19 @@ export function PagesHub() {
               type="button"
               className={css.linkChip}
               onClick={() => { openPage({ kind: 'math', name: tool.name }) }}
+            >
+              {words(tool.name)}
+            </button>
+          ))}
+        </div>
+        <div className={css.linkRow}>
+          <span>{CODE_GROUP_TITLE}</span>
+          {CODE_TOOLS.map(tool => (
+            <button
+              key={tool.name}
+              type="button"
+              className={css.linkChip}
+              onClick={() => { openPage({ kind: 'code', name: tool.name }) }}
             >
               {words(tool.name)}
             </button>
