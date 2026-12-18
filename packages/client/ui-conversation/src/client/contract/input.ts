@@ -8,6 +8,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionRequestId } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { InboxState } from '@deepseek-ai/dsh-agent/types'
 import type { ObservableSnapshot, SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { Branded } from '@deepseek-ai/dsh-brand'
@@ -301,8 +302,20 @@ export interface InputActions {
   removeAttachment(id: DraftAttachmentId): void
   /** Drop ids whose browser-owned objects no longer exist. */
   pruneAttachments(ids: readonly DraftAttachmentId[]): void
-  /** Enter submission (adjudication / claim transaction / default sink inside). */
-  submit(): void
+  /**
+   * Enter submission (adjudication / claim transaction / default sink inside).
+   * @param options - optional delivery behavior of this submission.
+   */
+  submit(options?: SubmitOptions): void
+}
+
+/** Optional behavior of one composer submission. */
+export interface SubmitOptions {
+  /**
+   * Keep the sent message out of Chat and report its Host request identity.
+   * @param requestId - the identity the durable user message records as `source.rpcId`.
+   */
+  readonly hidden?: (requestId: SessionRequestId) => void
 }
 
 /** One surfaced notice (command results, adjudication failures). seq keys re-render of repeats. */

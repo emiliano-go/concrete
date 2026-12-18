@@ -30,7 +30,7 @@ import type { ComposerBlocks } from './contract/composer-blocks.ts'
 import type {
   DraftAttachmentId, DraftAttachmentSerializationResult, SessionInputResolver, SubmitAttachment, SubmitOutcome,
 } from './contract/input.ts'
-import type { InputSubmitMode } from './contract/composer-submission.ts'
+import type { InputSubmitMode, MessageSubmission } from './contract/composer-submission.ts'
 
 /**
  * The outward conversation face (`ctx.conversation`): the scope-addressed
@@ -234,6 +234,7 @@ export class ConversationController extends Service implements IConversation {
    * @param mode - queue or steer delivery selected by composer policy.
    * @param signal - optional cancellation for the complete Host admission.
    * @param accept - called inside the Session's acceptance, before the echo renders, so the composer settles with it.
+   * @param occurrence - the original submission intent; a hidden one withdraws its echo and reports its identity.
    * @returns the Host admission outcome; local attachment preparation failures reject.
    */
   async sendSession(
@@ -243,6 +244,7 @@ export class ConversationController extends Service implements IConversation {
     mode: InputSubmitMode,
     signal?: AbortSignal,
     accept?: () => void,
+    occurrence?: MessageSubmission,
   ): Promise<SubmitOutcome> {
     const attachments = this.resolveDraftAttachments(attachmentIds)
     if (attachments.length !== attachmentIds.length) {
@@ -300,6 +302,10 @@ export class ConversationController extends Service implements IConversation {
         else ownership.retiredUnobserved = true
       },
     })
+    if (occurrence?.hidden !== undefined) {
+      submission.hide()
+      occurrence.hidden(submission.requestId)
+    }
     let content: Parameters<SessionFace['prompt']>[0]
     try {
       await nextPaint()

@@ -19,6 +19,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
 import { AutoWebChip } from './AutoWebChip.tsx'
 import { GateChip } from './GateChip.tsx'
+import { gateAnswerDefinition } from './gateAnswer.ts'
 import { MATH_SERVER_PREFIX, MATH_TOOLS, MathToolView } from './MathToolView.tsx'
 import { RebarTools } from './RebarTools.tsx'
 import { RebarPages } from './RebarPages.tsx'
@@ -31,7 +32,7 @@ import { setSource, asRows, modelRows, pluginRows, unwrap } from './sources.ts'
 import { MermaidFence } from './MermaidFence.tsx'
 
 /** Required browser services: the slot registry, and the Host remotes it reads. */
-export const inject = ['slots', 'remote', 'remoteAccess', 'remote.schedule', 'remote.models', 'remote.pluginManager', 'layout']
+export const inject = ['slots', 'uiConversation', 'remote', 'remoteAccess', 'remote.schedule', 'remote.models', 'remote.pluginManager', 'layout']
 
 /** The slot surface, as this plugin uses it. */
 interface SlotRegistry {
@@ -43,6 +44,9 @@ interface SlotRegistry {
 export function apply(ctx: ClientContext): void {
   const slots = ctx.slots as unknown as SlotRegistry
 
+  // A gate answer is a real user message the person did not type; its row is
+  // claimed and published hidden instead of reading as a chat bubble.
+  ctx.effect(() => ctx.uiConversation.events.register(gateAnswerDefinition), 'ui-rebar: gate answers stay out of Chat')
   ctx.effect(() => slots.inject('conversation.chat.reasoning.body', () => ctx.slots.register({
     name: 'conversation.chat.reasoning.body',
     priority: 50,

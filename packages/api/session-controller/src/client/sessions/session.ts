@@ -254,7 +254,16 @@ export class Session implements SessionFace {
     this.submissionSettlements.set(requestId, {
       placement, accepted: false, onAccept: input.onAccept, onRetire: input.onRetire, retiring: false,
     })
-    return { requestId, abandon: () => { this.retireFailedSubmission(requestId) } }
+    return {
+      requestId,
+      abandon: () => { this.retireFailedSubmission(requestId) },
+      hide: () => {
+        if (!this.submissionSettlements.has(requestId)) return
+        this.pendingSubmissions = this.pendingSubmissions.filter(echo => echo.requestId !== requestId)
+        this.refreshAcceptedSubmissions()
+        this.notifier.markDirty()
+      },
+    }
   }
 
   /**

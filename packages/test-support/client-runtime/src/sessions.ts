@@ -121,6 +121,7 @@ export class FixtureSession implements SessionFace {
     return {
       requestId: `test-submission-${this.submissionSeq}` as SessionRequestId,
       abandon: () => {},
+      hide: () => {},
     }
   }
 

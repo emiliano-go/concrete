@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChatSnapshot } from '@deepseek-ai/dsh-client-ui-chat/client'
 import { GateChip, type GateChipProps } from '../src/client/GateChip.tsx'
+import { gateAnswerDefinition } from '../src/client/gateAnswer.ts'
 import { apply } from '../src/client/index.ts'
 
 afterEach(cleanup)
@@ -87,6 +88,7 @@ describe('the gate chip', () => {
     expect(actions.setDraft).toHaveBeenCalledWith('confirm')
     await Promise.resolve()
     expect(actions.submit).toHaveBeenCalledOnce()
+    expect(actions.submit).toHaveBeenCalledWith({ hidden: expect.any(Function) })
     // The spent gate is gone, so it cannot answer a second time.
     expect(within(container).queryByRole('button')).toBeNull()
   })
@@ -116,6 +118,7 @@ describe('the gate chip', () => {
 
   it('registers in the Turn footer and leaves the composer row to input controls', () => {
     const entries: { name: string; component: unknown }[] = []
+    const definitions: unknown[] = []
     const slots = {
       inject: (_name: string, register: () => unknown) => { register(); return () => undefined },
       register: (options: { name: string }, component: unknown) => {
@@ -126,6 +129,14 @@ describe('the gate chip', () => {
     const ctx = {
       slots,
       effect: (run: () => unknown) => { run(); return () => undefined },
+      uiConversation: {
+        events: {
+          register: (definition: unknown) => {
+            definitions.push(definition)
+            return () => undefined
+          },
+        },
+      },
       remote: {
         models: { catalog: async () => ({ ok: true, value: [] }) },
         schedule: {},
@@ -144,5 +155,7 @@ describe('the gate chip', () => {
     expect(entries.some(entry => entry.name === 'conversation.input.left' && entry.component === GateChip)).toBe(false)
     // The composer row still carries the input controls that belong there.
     expect(entries.some(entry => entry.name === 'conversation.input.left')).toBe(true)
+    // The gate answer that the buttons send is claimed before Chat can show it.
+    expect(definitions).toContain(gateAnswerDefinition)
   })
 })

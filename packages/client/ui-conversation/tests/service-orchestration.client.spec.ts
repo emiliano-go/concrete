@@ -548,7 +548,7 @@ describe('ConversationController', () => {
     ;(session as unknown as { beginSubmission: (input: { onRetire?: (retirement: unknown) => void }) => unknown })
       .beginSubmission = (input) => {
         retire = input.onRetire
-        return { requestId: 'file-rpc-id', abandon: vi.fn() }
+        return { requestId: 'file-rpc-id', abandon: vi.fn(), hide: vi.fn() }
       }
     ;(session as { uploadFile?: unknown }).uploadFile = vi.fn(() => Promise.resolve({
       ok: true as const,
@@ -641,7 +641,7 @@ describe('sendSession submission echo', () => {
     const beginSubmission = vi.fn((input: BeginSubmissionInput) => {
       retire.onRetire = input.onRetire
       begun.resolve(input)
-      return { requestId: 'req-echo' as never, abandon }
+      return { requestId: 'req-echo' as never, abandon, hide: vi.fn() }
     })
     await b.runtime.sessions.updateSessionSnapshot('s1', () => {})
     const face = b.runtime.sessions.binding('s1')!.session as unknown as Record<string, unknown>
@@ -975,6 +975,26 @@ describe('sendSession submission echo', () => {
     const requestId = echo?.type === 'return' ? echo.value.requestId : undefined
     expect(requestId).toEqual(expect.any(String))
     expect(prompt).toHaveBeenCalledWith([{ type: 'text', text: '继续' }], 'queue', undefined, requestId)
+    await b.runtime.dispose()
+  })
+
+  it('withdraws the echo and reports the identity of a hidden submission', async () => {
+    const b = await bench()
+    const session = b.runtime.sessions.binding('s1')!.session
+    const begin = session.beginSubmission.bind(session)
+    const hide = vi.fn()
+    vi.spyOn(session, 'beginSubmission').mockImplementation((input) => {
+      const begun = begin(input)
+      return { ...begun, hide: () => { hide(); begun.hide() } }
+    })
+    const hidden = vi.fn()
+    await expect(b.root.sendSession(session, 'confirm', [], 'queue', undefined, undefined, {
+      timestamp: Date.now(), mode: 'queue', hidden,
+    })).resolves.toEqual({ kind: 'success' })
+    expect(hide).toHaveBeenCalledOnce()
+    expect(hidden).toHaveBeenCalledExactlyOnceWith(expect.any(String))
+    // The echo never reaches Chat, and it is not re-admitted when the Host accepts.
+    expect(session.getSnapshot().pendingSubmissions).toEqual([])
     await b.runtime.dispose()
   })
 })

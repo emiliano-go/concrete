@@ -1,5 +1,6 @@
 /** Composer submission vocabulary shared by the input and settings domains. */
 
+import type { SessionRequestId } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { BusyEnterBehavior } from '../../submission-settings.ts'
 
 export type { BusyEnterBehavior } from '../../submission-settings.ts'
@@ -28,4 +29,11 @@ export interface MessageSubmission {
   readonly source?: 'click' | 'enter'
   readonly mode: InputSubmitMode
   readonly state?: MessageSubmissionState
+  /**
+   * Keep this submission out of Chat and report its Host request identity.
+   * The callback runs once the submission is registered and before the prompt
+   * is admitted, so a transcript Definition can recognize the durable message
+   * by the `rpcId` its source records.
+   */
+  readonly hidden?: (requestId: SessionRequestId) => void
 }

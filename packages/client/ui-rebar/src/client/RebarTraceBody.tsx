@@ -16,6 +16,7 @@ import { memo, useCallback, useMemo, type CSSProperties, type ReactNode } from '
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useGateVanish } from './gateState.ts'
+import { markGateAnswer } from './gateAnswer.ts'
 import { parseLoomTrace, parseTraceText, readableReasoning, toneOf, type RebarTrace, type RebarTraceEvent, type RebarUiAffordance } from './trace.ts'
 import css from './RebarTrace.module.css'
 
@@ -217,7 +218,7 @@ function Affordances({ ui, inputActions, draft }: {
   const press = (send: string): void => {
     if (inputActions === undefined || !hide()) return
     inputActions.setDraft(send)
-    inputActions.submit()
+    inputActions.submit({ hidden: markGateAnswer })
   }
   const offer = buttons.length > 0 && !hidden
   return (

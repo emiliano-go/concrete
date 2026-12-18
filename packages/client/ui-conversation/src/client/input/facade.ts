@@ -19,7 +19,7 @@ import type { LexicalEditor } from 'lexical'
 import type { QuoteSummary } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   CommandClaim, ConsumeTokenRequest, DraftAttachmentId, DraftInitializationOptions, DraftInitializationResult,
-  InputActions, InputEffect, InputNotice, InputState, InputTriggerController, PickOutcome,
+  InputActions, InputEffect, InputNotice, InputState, InputTriggerController, PickOutcome, SubmitOptions,
   SessionInput, SubmitAttempt, SubmitAttachment, SubmitOutcome,
 } from '../contract/input.ts'
 import type {
@@ -75,6 +75,7 @@ export interface SessionInputDeps {
     mode: InputSubmitMode,
     signal: AbortSignal,
     accept: () => void,
+    submission?: MessageSubmission,
   ): Promise<SubmitOutcome>
   /** Read the Session facts whose removal and subagent mode gate quote and reference insertion; absent permits both. */
   session?: (() => Pick<SessionSnapshot, 'removed' | 'subagent'>) | undefined
@@ -193,7 +194,7 @@ export class SessionInputShell implements SessionInput {
     addAttachments: ids => this.addAttachments(ids),
     removeAttachment: (id) => { this.removeAttachment(id) },
     pruneAttachments: (ids) => { this.pruneAttachments(ids) },
-    submit: () => { this.submit('queue') },
+    submit: (options) => { this.submit('queue', undefined, false, options) },
   }
 
   private readonly core = new SubmitMachine()
@@ -466,7 +467,12 @@ export class SessionInputShell implements SessionInput {
    * popup dismisses and the menu tracks frozen.
    * @param allowEmpty - explicitly admit empty continuation input through the default sink.
    */
-  submit(mode: InputSubmitMode = 'queue', source?: 'click' | 'enter', allowEmpty = false): void {
+  submit(
+    mode: InputSubmitMode = 'queue',
+    source?: 'click' | 'enter',
+    allowEmpty = false,
+    options?: SubmitOptions,
+  ): void {
     if (this.disposed) return
     const timestamp = Date.now()
     let state: MessageSubmissionState | undefined
@@ -475,6 +481,7 @@ export class SessionInputShell implements SessionInput {
     }
     const submission: MessageSubmission = Object.freeze({
       timestamp, mode, ...source === undefined ? {} : { source }, ...state === undefined ? {} : { state },
+      ...options?.hidden === undefined ? {} : { hidden: options.hidden },
     })
     // Claimed pre-gate: a claim that does not declare attachment acceptance never
     // submits while attachments are present — one notice, everything retained.
@@ -839,7 +846,12 @@ export class SessionInputShell implements SessionInput {
         this.settleSink(attempt, Promise.resolve({ kind: 'success' }))
         return
       }
-      this.settleSink(attempt, this.deps.defaultSink(text, attachmentIds, mode, attempt.signal, () => { this.acceptSink(attempt) }))
+      const accept = (): void => { this.acceptSink(attempt) }
+      // Only a hidden submission carries its occurrence into the sink; the
+      // ordinary call keeps its established shape.
+      this.settleSink(attempt, attempt.submission?.hidden === undefined
+        ? this.deps.defaultSink(text, attachmentIds, mode, attempt.signal, accept)
+        : this.deps.defaultSink(text, attachmentIds, mode, attempt.signal, accept, attempt.submission))
     }
     if (!(prompt instanceof Promise)) { send(prompt); return }
     void prompt.then(send, (error: unknown) => { this.failSink(attempt, error) })

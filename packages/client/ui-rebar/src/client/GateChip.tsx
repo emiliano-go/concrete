@@ -18,6 +18,7 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import { useGateVanish } from './gateState.ts'
+import { markGateAnswer } from './gateAnswer.ts'
 import css from './GateChip.module.css'
 
 /** Full props of the Turn-footer gate chip. */
@@ -108,7 +109,7 @@ export function GateChip({ turn, inputActions, useChat, useInput }: GateChipProp
   const press = useCallback((send: string) => {
     if (inputActions === undefined || !hide()) return
     inputActions.setDraft(send)
-    queueMicrotask(() => { inputActions.submit() })
+    queueMicrotask(() => { inputActions.submit({ hidden: markGateAnswer }) })
   }, [hide, inputActions])
 
   if (gate === '' || hidden) return null

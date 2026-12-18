@@ -51,6 +51,12 @@ export interface SubmissionHandle {
   readonly requestId: SessionRequestId
   /** Retire the echo as failed when the caller cannot reach prompt() (serialization failure); no-op after any other settlement. */
   abandon(): void
+  /**
+   * Withdraw the local echo from Chat before it is accepted. The submission
+   * keeps reconciling against Host events through this handle, so its
+   * settlement callbacks still run; only the visible echo is dropped.
+   */
+  hide(): void
 }
 
 /** Key-addressed projection read face (the useProjection resolution path; see ProjectionValueStore). */
