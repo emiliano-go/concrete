@@ -18,7 +18,7 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import { useGateVanish } from './gateState.ts'
-import { markGateAnswer } from './gateAnswer.ts'
+import { gateAnswerIn, markGateAnswer } from './gateAnswer.ts'
 import css from './GateChip.module.css'
 
 /** Full props of the Turn-footer gate chip. */
@@ -90,12 +90,15 @@ function turnOf(node: unknown): number | undefined {
  * @param props - the Turn being decorated, the session's input actions, and its chat selector.
  * @returns the gate buttons, or null when this Turn asks nothing.
  */
-export function GateChip({ turn, inputActions, useChat, useInput }: GateChipProps) {
+export function GateChip({ turn, sessionId, inputActions, useChat, useInput }: GateChipProps) {
   const gate = useChat((snapshot) => {
     const seen: unknown[] = []
     for (const node of snapshot.nodes.values()) {
       if (turnOf(node) === turn.turn) seen.push(node)
     }
+    // The answer row survives a reload and a session switch; the chip's own
+    // spent state does not, so an answered gate must read as answered here.
+    if (seen.some(gateAnswerIn)) return ''
     for (let i = seen.length - 1; i >= Math.max(0, seen.length - WINDOW); i -= 1) {
       for (const found of gatesOf(seen[i])) return `${found.label}|${found.send}`
     }
@@ -105,7 +108,8 @@ export function GateChip({ turn, inputActions, useChat, useInput }: GateChipProp
     return ''
   })
   const draft = useInput(state => state.draft)
-  const { hidden, hide } = useGateVanish(String(turn.turn), draft)
+  // Turns are numbered per Session, so the Session is part of a gate's identity.
+  const { hidden, hide } = useGateVanish(`${String(sessionId)}:${String(turn.turn)}`, draft)
   const press = useCallback((send: string) => {
     if (inputActions === undefined || !hide()) return
     inputActions.setDraft(send)
@@ -116,18 +120,21 @@ export function GateChip({ turn, inputActions, useChat, useInput }: GateChipProp
   const parts = gate.split('|')
   const send = parts[1] ?? ''
   const label = parts[0] ?? send
+  const blocked = inputActions === undefined
   return (
-    <span className={css.root} data-rebar-gate>
+    <span className={css.root} role="group" aria-label="Pending approval" data-rebar-gate>
       <button
         type="button"
         className={css.primary}
-        disabled={inputActions === undefined}
+        disabled={blocked}
+        title={blocked ? 'The composer is not ready for an answer yet' : undefined}
         onClick={() => { press(send) }}
       >{label}</button>
       <button
         type="button"
         className={css.muted}
-        disabled={inputActions === undefined}
+        disabled={blocked}
+        title={blocked ? 'The composer is not ready for an answer yet' : undefined}
         onClick={() => { press('decline') }}
       >Decline</button>
     </span>

@@ -70,3 +70,10 @@
   transform: translateX(11px);
   background: var(--dsw-alias-label-on-color, #fff);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .knob {
+    transition: none;
+  }
+}

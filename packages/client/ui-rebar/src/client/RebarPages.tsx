@@ -10,7 +10,9 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { closePage, enterPages, exitPages, openPage, useRebarRoute, type RebarRoute } from './pagesRoute.ts'
 import { PagesTracked, PagesTrackedTool } from './PagesTracked.tsx'
 import { PagesCapabilities } from './PagesCapabilities.tsx'
+import { PagesCode } from './PagesCode.tsx'
 import { PagesMath } from './PagesMath.tsx'
+import { codeTool } from './codeTools.ts'
 import { mathTool } from './mathTools.ts'
 import { DASHBOARD_MODULES } from './dashboardModules.tsx'
 import css from './Pages.module.css'
@@ -34,6 +36,22 @@ export function RebarPages() {
 function MathPage({ name }: { readonly name: string }) {
   const tool = mathTool(name)
   if (tool !== null) return <PagesMath tool={tool} />
+  return (
+    <div className={css.sheet}>
+      <h1 className={css.h1}>No tool called {name}</h1>
+      <p className={css.hint}>The overview lists the ones this build ships.</p>
+    </div>
+  )
+}
+
+/**
+ * A code tool's page, or the truth when the address names one that is not shipped.
+ * @param props - the tool name the address carries.
+ * @returns the tool page or a short refusal.
+ */
+function CodePage({ name }: { readonly name: string }) {
+  const tool = codeTool(name)
+  if (tool !== null) return <PagesCode tool={tool} />
   return (
     <div className={css.sheet}>
       <h1 className={css.h1}>No tool called {name}</h1>
@@ -96,6 +114,7 @@ function Layer({ route }: { route: RebarRoute }) {
               key={module.id}
               type="button"
               className={tabClass(module.matches(route))}
+              aria-current={module.matches(route) ? 'page' : undefined}
               onClick={() => { openPage(module.route) }}
             >
               {module.title}
@@ -113,6 +132,7 @@ function Layer({ route }: { route: RebarRoute }) {
         {route.kind === 'tracked' ? <PagesTracked /> : null}
         {route.kind === 'tool' ? <PagesTrackedTool tool={route.tool} /> : null}
         {route.kind === 'math' ? <MathPage name={route.name} /> : null}
+        {route.kind === 'code' ? <CodePage name={route.name} /> : null}
         {route.kind === 'missing' ? (
           <div className={css.sheet}>
             <h1 className={css.h1}>Nothing at this address</h1>

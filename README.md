@@ -19,7 +19,7 @@ What the plugin adds, in the composer and in the session:
 The network and the tool package live in separate repositories:
 
 - [emiliano-go/rebar](https://github.com/emiliano-go/rebar): the network, the grammars, the intent decoder, the benchmarks;
-- [emiliano-go/rebar-mcp](https://github.com/emiliano-go/rebar-mcp): the rules layer and the fifteen record tools, with no weights in sight.
+- [emiliano-go/rebar-mcp](https://github.com/emiliano-go/rebar-mcp): the twenty-seven record tools and their MCP server, with no weights in sight.
 
 ### The math model
 
@@ -33,10 +33,7 @@ The network and the tool package live in separate repositories:
 | `math_ladder` | the tactic ladder: search, and no model |
 | `math_prove` | the repair loop, with Lean as the judge |
 
-`math_ask` takes the words a person typed. It reads the sentence as a Lean
-statement, quotes the reading it chose, and checks that, so an informal
-question is answered and a wrong reading shows up as a statement to argue
-with.
+`math_ask` takes the words a person typed. It reads the sentence as a Lean statement, quotes the reading it chose, and checks that, so an informal question is answered and a wrong reading shows up as a statement to argue with.
 
 ```sh
 scripts/rebar-math-setup.sh          # clone it, then report what is missing
@@ -47,6 +44,31 @@ scripts/rebar-math-setup.sh --lean   # also install Lean through elan
 The weights are committed in that repository, so the only downloads are Lean and, for the calculus tier, Mathlib. It runs on CPU. A machine without the checkout fails that row alone.
 
 Both surfaces typeset: a trace keeps the thinking it summarizes above the flowchart, and the math tools render their statements, results and formulas as Markdown rather than as TeX source.
+
+### The code model
+
+[emiliano-go/rebar-code](https://github.com/emiliano-go/rebar-code) is the same network pointed at source files: it reads a codebase and writes code against it. The bundle carries one row for it, `mcp-server-rebar-code`, so a session sees six tools:
+
+| Tool | What it is |
+|---|---|
+| `code_status` | what is installed, with the path of each piece |
+| `code_review` | a reading of the code, and what is wrong with it |
+| `code_outline` | the shape of a file: its symbols, in order, without the bodies |
+| `code_explain` | what a piece of code does, in words |
+| `code_scaffold` | a new file's skeleton, from a path and a name |
+| `code_generate` | write code from an instruction, against the files it is given |
+
+`code_review` is the one to reach for on a file you did not write: it reports what is wrong in the order that matters, and it changes nothing. `code_generate` is the general call behind it, and the other four are the ways to ask a narrower question first.
+
+```sh
+scripts/rebar-code-setup.sh          # clone it, then report what is missing
+scripts/rebar-code-setup.sh --venv   # also build its interpreter with torch
+scripts/rebar-code-setup.sh --update # fast-forward an existing checkout
+```
+
+The network is the pinned `rebar` submodule, which the setup script fetches along with the checkout. A machine without the checkout fails that row alone.
+
+The code tools typeset too: a result is Markdown, and the facts beside it are the verdict, the files a call touched, the findings a review reported, and the symbols an outline listed.
 
 The sections below describe running and developing Rebar.
 

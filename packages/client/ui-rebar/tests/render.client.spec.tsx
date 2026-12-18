@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { MarkdownText, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ToolCallOwnerProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import { RebarTraceBody } from '../src/client/RebarTraceBody.tsx'
+import { CODE_TOOLS, CodeToolView } from '../src/client/CodeToolView.tsx'
 import { MATH_TOOLS, MathToolView } from '../src/client/MathToolView.tsx'
 import { readableReasoning } from '../src/client/trace.ts'
 
@@ -298,5 +299,111 @@ describe('MathToolView with a structured result', () => {
     expect(badge?.textContent).toContain('integral')
     expect(badge?.textContent).toContain('2.4 s')
     expect(container.querySelector('[data-math-needs]')).toBeNull()
+  })
+})
+
+describe('CodeToolView', () => {
+  const result = [
+    '## One finding',
+    '',
+    'The import is unused.',
+    '',
+    FENCE + 'python',
+    'def shape(x):',
+    '    return x',
+    FENCE,
+  ].join('\n')
+
+  const CODE = 'mcp__rebar-code__code_review'
+
+  it('shows the path from the call and the Markdown result', () => {
+    const { container } = render(
+      <CodeToolView {...owner({
+        phase: 'result',
+        kind: 'tool-result',
+        call: { name: CODE, argsRaw: JSON.stringify({ path: 'codegen/shapegen.py' }) },
+        content: [{ type: 'text', text: result }],
+      }, CODE)} />,
+    )
+    expect(container.textContent).toContain('codegen/shapegen.py')
+    expect(container.textContent).toContain('review')
+    expect(container.textContent).toContain('One finding')
+    expect(container.textContent).toContain('def shape(x):')
+  })
+
+  it('marks a failed call without losing the attempt', () => {
+    const { container } = render(
+      <CodeToolView {...owner({
+        phase: 'result',
+        kind: 'tool-result',
+        call: { name: CODE, argsRaw: JSON.stringify({ path: 'codegen/server.py' }) },
+        content: [{ type: 'text', text: 'The server did not answer.' }],
+        error: { name: 'ToolError', code: 'timeout' },
+      }, CODE)} />,
+    )
+    expect(container.textContent).toContain('timeout')
+    expect(container.textContent).toContain('The server did not answer.')
+  })
+
+  it('states the verdict, findings and files a call recorded', () => {
+    const { container } = render(
+      <CodeToolView {...owner({
+        phase: 'result',
+        kind: 'tool-result',
+        call: { name: CODE, argsRaw: JSON.stringify({ path: 'codegen/shapegen.py' }) },
+        content: [{ type: 'text', text: 'Two findings.' }],
+        meta: {
+          verdict: 'attention',
+          summary: 'Two findings in one file.',
+          files: ['codegen/shapegen.py'],
+          findings: [
+            { path: 'codegen/shapegen.py', line: 12, severity: 'warning', message: 'unused import' },
+            { path: 'codegen/shapegen.py', line: 40, severity: 'error', message: 'shadowed name' },
+          ],
+        },
+      }, CODE)} />,
+    )
+    const verdict = container.querySelector('[data-code-verdict]')
+    expect(verdict?.getAttribute('data-code-verdict')).toBe('attention')
+    expect(verdict?.textContent).toContain('2 findings')
+    const findings = container.querySelectorAll('[data-code-finding]')
+    expect(findings).toHaveLength(2)
+    expect(findings[0]?.getAttribute('data-code-finding')).toBe('warning')
+    expect(findings[0]?.textContent).toContain('codegen/shapegen.py:12')
+    expect(container.querySelector('[data-code-files]')?.textContent).toContain('codegen/shapegen.py')
+    expect(container.querySelector('[data-code-summary]')?.textContent).toContain('Two findings in one file.')
+  })
+
+  it('lists the symbols an outline recorded', () => {
+    const { container } = render(
+      <CodeToolView {...owner({
+        phase: 'result',
+        kind: 'tool-result',
+        call: { name: 'mcp__rebar-code__code_outline', argsRaw: JSON.stringify({ path: 'codegen/shapegen.py' }) },
+        content: [{ type: 'text', text: 'Three definitions.' }],
+        meta: { symbols: ['Shape', 'parse', 'render'] },
+      }, 'mcp__rebar-code__code_outline')} />,
+    )
+    expect(container.querySelectorAll('[data-code-symbols] code')).toHaveLength(3)
+  })
+
+  it('draws a call recorded without structured output', () => {
+    const { container } = render(
+      <CodeToolView {...owner({
+        phase: 'result',
+        kind: 'tool-result',
+        call: { name: CODE, argsRaw: JSON.stringify({ path: 'codegen/shapegen.py' }) },
+        content: [{ type: 'text', text: 'Nothing found.' }],
+      }, CODE)} />,
+    )
+    expect(container.querySelector('[data-code-verdict]')).toBeNull()
+    expect(container.querySelector('[data-code-findings]')).toBeNull()
+    expect(container.textContent).toContain('Nothing found.')
+  })
+
+  it('gives every code verb the catalogue documents a row of its own', () => {
+    expect([...CODE_TOOLS].sort()).toEqual([
+      'code_explain', 'code_generate', 'code_outline', 'code_review', 'code_scaffold', 'code_status',
+    ])
   })
 })

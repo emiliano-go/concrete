@@ -8,7 +8,7 @@
  * It never submits a chat turn, so flipping it cannot post an "autoweb on"
  * message into the conversation or wait on a model reply.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ORGAN_ORIGIN, ORGAN_UI_HEADERS } from './organ.ts'
 import css from './AutoWebChip.module.css'
 
@@ -32,7 +32,9 @@ function readLocal(): boolean {
  */
 export function AutoWebChip() {
   const [on, setOn] = useState(readLocal)
-  const [busy, setBusy] = useState(false)
+  // A ref, not state: two clicks in one tick both see the same rendered
+  // state, so a state guard would post twice and let the answers race.
+  const busy = useRef(false)
 
   const remember = useCallback((next: boolean) => {
     setOn(next)
@@ -62,10 +64,10 @@ export function AutoWebChip() {
   }, [remember])
 
   const toggle = useCallback(() => {
-    if (busy) return
+    if (busy.current) return
+    busy.current = true
     const next = !on
     remember(next)
-    setBusy(true)
     void (async () => {
       try {
         const response = await fetch(ENDPOINT, {
@@ -79,10 +81,10 @@ export function AutoWebChip() {
       } catch {
         remember(!next)
       } finally {
-        setBusy(false)
+        busy.current = false
       }
     })()
-  }, [busy, on, remember])
+  }, [on, remember])
 
   return (
     <button

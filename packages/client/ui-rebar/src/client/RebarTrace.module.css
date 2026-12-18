@@ -316,6 +316,11 @@
   cursor: default;
 }
 
+.button:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
 .button.primary {
   border-width: 1px;
   border-color: var(--dsw-alias-state-business-primary);
@@ -337,6 +342,8 @@
 @media (prefers-reduced-motion: reduce) {
   .thinking,
   .title,
+  .header,
+  .outline,
   .node,
   .line,
   .node.live .dot,
@@ -360,6 +367,209 @@
   white-space: pre-wrap;
 }
 
+/* The document: goal, outline, sections, verification and the answer row.
+   Same rhythm as the nodes and the same hairline rules, so the header does
+   not read as a second widget stacked on the flowchart. */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: trace-rise 0.32s var(--trace-ease) 0.02s both;
+}
+
+.goalRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.goalText {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.understood {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+/* A status word keeps its own colour and borrows the chip's shape: the
+   tone is the information, the border only groups it. */
+.pill {
+  padding: 0 7px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  font-size: 10.5px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.pill.ok { color: var(--dsw-alias-state-success-primary); }
+.pill.stop { color: var(--dsw-alias-state-error-primary); }
+.pill.wait { color: var(--dsw-alias-state-warn-primary); }
+.pill.info { color: var(--dsw-alias-label-secondary); }
+
+/* The high-level path: stages separated by a chevron, each with the tone of
+   its own status. It wraps rather than scrolls, so nothing is off-screen. */
+.outline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+  animation: trace-rise 0.32s var(--trace-ease) 0.06s both;
+}
+
+.outlineStage {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.outlineSep {
+  margin: 0 6px;
+  opacity: 0.55;
+}
+
+.outlineDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: currentColor;
+}
+
+/* Sections are disclosures, not cards: a hairline above, a title that is
+   the control, and the body indented to the same column as the nodes. */
+.section {
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+  padding-top: 6px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.sectionTitle::-webkit-details-marker {
+  display: none;
+}
+
+.sectionTitle::before {
+  content: '\25B8';
+  font-size: 10px;
+  line-height: 1;
+  transition: transform 0.18s var(--trace-ease);
+}
+
+.section[open] > .sectionTitle::before {
+  transform: rotate(90deg);
+}
+
+.sectionTitle:focus-visible {
+  outline: 1px dotted var(--dsw-alias-border-l3);
+  outline-offset: 2px;
+}
+
+.sectionMeta {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.evidenceList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+
+.evidence {
+  padding: 1px 7px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-link);
+  font-size: 11px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.assumptionList {
+  margin: 6px 0 2px;
+  padding-left: 16px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+}
+
+.assumption {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.uncertainty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 6px 0 2px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+}
+
+.verifyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+  padding-top: 6px;
+  font-size: 12px;
+}
+
+.answerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 12px;
+}
+
+.answerLink {
+  margin-left: auto;
+  color: var(--dsw-alias-link);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.answerLink:focus-visible {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* The honesty line: quiet, but present in every settled trace. */
+.about {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  line-height: 1.45;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+
 /* Rendered Mermaid diagram: zoom controls and a scrollable viewport. */
 .diagramWrap {
   display: flex;
@@ -377,8 +587,8 @@
 }
 
 .zoomButton {
-  width: 22px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--dsw-radius-xs);
   border: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-1);
@@ -389,6 +599,16 @@
   cursor: pointer;
 }
 
+.zoomButton:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 1px;
+}
+
+.zoomButton:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
 .zoomLabel {
   min-width: 38px;
   color: var(--dsw-alias-label-secondary);
@@ -433,5 +653,10 @@
   .zoomButton:hover {
     border-color: var(--dsw-alias-border-l3);
     background: var(--dsw-alias-bg-layer-2);
+  }
+
+  .zoomButton:disabled:hover {
+    border-color: var(--dsw-alias-border-l2);
+    background: var(--dsw-alias-bg-layer-1);
   }
 }

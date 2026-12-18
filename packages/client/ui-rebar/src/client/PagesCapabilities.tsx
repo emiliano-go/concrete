@@ -107,7 +107,7 @@ export function PagesCapabilities() {
         </div>
       </div>
       {status !== 'ready' || caps.length === 0 ? (
-        <p className={css.empty}>{notice(status, reason)}</p>
+        <p className={css.empty} data-state={status === 'ready' ? 'empty' : status}>{notice(status, reason)}</p>
       ) : (
         <div className={css.grid}>
           {caps.map(row => <Capability key={row.tool} row={row} />)}

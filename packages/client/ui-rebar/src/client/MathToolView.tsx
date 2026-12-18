@@ -94,6 +94,7 @@ function Rungs({ rungs }: { rungs: readonly MathRung[] }) {
           key={rung.name}
           className={rung.ok ? `${css.rung} ${css.rungOk}` : `${css.rung} ${css.rungMiss}`}
           title={rung.detail}
+          aria-label={`${rung.name}: ${rung.ok ? 'closed' : 'failed'}${rung.detail === '' ? '' : `, ${rung.detail}`}`}
           data-math-rung={rung.ok ? 'closed' : 'failed'}
         >
           {rung.name}
@@ -134,7 +135,18 @@ export const MathToolView = memo(function MathToolView({ block, toolName }: Tool
         <span className={css.verb}>{verbOf(toolName)}</span>
         {goal === '' ? undefined : <code className={css.goal}>{goal}</code>}
         <Verdict outcome={outcome} />
-        {failure === undefined ? undefined : <span className={css.failure}>{failure.code}</span>}
+        {failure === undefined
+          ? undefined
+          : (
+            <span
+              className={css.failure}
+              title={failure.reason ?? failure.name}
+              aria-label={`${failure.name}: ${failure.code}${failure.reason === undefined ? '' : `, ${failure.reason}`}`}
+              data-math-failure={failure.code}
+            >
+              {failure.code}
+            </span>
+          )}
       </div>
       {outcome.unresolved.length === 0 ? undefined : <Unread words={outcome.unresolved} />}
       {outcome.needs === '' ? undefined : <Needs text={outcome.needs} />}

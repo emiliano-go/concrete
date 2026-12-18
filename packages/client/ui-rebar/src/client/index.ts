@@ -20,6 +20,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
 import { AutoWebChip } from './AutoWebChip.tsx'
 import { GateChip } from './GateChip.tsx'
 import { gateAnswerDefinition } from './gateAnswer.ts'
+import { CODE_SERVER_PREFIX, CODE_TOOLS, CodeToolView } from './CodeToolView.tsx'
 import { MATH_SERVER_PREFIX, MATH_TOOLS, MathToolView } from './MathToolView.tsx'
 import { RebarTools } from './RebarTools.tsx'
 import { RebarPages } from './RebarPages.tsx'
@@ -57,6 +58,14 @@ export function apply(ctx: ClientContext): void {
     ctx.effect(() => slots.inject('tool.call.toolview', () => ctx.slots.register({
       name: 'tool.call.toolview', key: `${MATH_SERVER_PREFIX}${tool}`,
     } as never, MathToolView as never)), `ui-rebar: ${tool} row`)
+  }
+  // The code model answers in Markdown with structured facts beside it; its
+  // row states the verdict and typesets the result. Every other tool keeps the
+  // generic row.
+  for (const tool of CODE_TOOLS) {
+    ctx.effect(() => slots.inject('tool.call.toolview', () => ctx.slots.register({
+      name: 'tool.call.toolview', key: `${CODE_SERVER_PREFIX}${tool}`,
+    } as never, CodeToolView as never)), `ui-rebar: ${tool} row`)
   }
   for (const lang of ['diagram', 'mermaid']) {
     ctx.effect(() => slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
