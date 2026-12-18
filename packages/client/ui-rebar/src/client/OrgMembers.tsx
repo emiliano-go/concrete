@@ -61,7 +61,9 @@ export function OrgMembers({ orgId, canManage, currentUser }: {
     setError('')
     void Promise.allSettled([
       listMembers(orgId, controller.signal),
-      listInvites(controller.signal),
+      // Invitations are an admin read on the engine; a member asking would
+      // only turn a hidden section into a visible 403.
+      canManage ? listInvites(orgId, controller.signal) : Promise.resolve([]),
     ]).then(([memberAnswer, inviteAnswer]) => {
       if (!live) return
       const reasons: string[] = []
@@ -81,7 +83,7 @@ export function OrgMembers({ orgId, canManage, currentUser }: {
       live = false
       controller.abort()
     }
-  }, [orgId, attempt])
+  }, [canManage, orgId, attempt])
 
   const reload = useCallback(() => { setAttempt(value => value + 1) }, [])
 
@@ -106,16 +108,18 @@ export function OrgMembers({ orgId, canManage, currentUser }: {
     setError('')
     setNotice('')
     try {
-      const invite = await inviteMember(email, inviteRole)
+      const invite = await inviteMember(orgId, email, inviteRole)
       setEmail('')
-      setNotice(`Invited ${invite.email === '' ? 'the address' : invite.email} as ${invite.role}.`)
+      setNotice(invite.code === ''
+        ? `Invited ${invite.email === '' ? 'the address' : invite.email} as ${invite.role}.`
+        : `Invited ${invite.email === '' ? 'the address' : invite.email} as ${invite.role}. Share this code: ${invite.code}`)
       reload()
     } catch (why) {
       setError(reasonOf(why))
     } finally {
       setBusyId('')
     }
-  }, [email, inviteRole, reload])
+  }, [email, inviteRole, orgId, reload])
 
   const unsupported = phase === 'error' && /organization API/i.test(error)
   const pendingInvites = invites.filter(invite => invite.status === 'pending' || invite.status === '')
@@ -171,7 +175,7 @@ export function OrgMembers({ orgId, canManage, currentUser }: {
                         type="button"
                         className={css.secondary}
                         disabled={busyId !== '' || role === member.role}
-                        onClick={() => { void act(member.id, () => changeMemberRole(member.id, role), `${member.user} is now ${role}.`) }}
+                        onClick={() => { void act(member.id, () => changeMemberRole(orgId, member.id, role), `${member.user} is now ${role}.`) }}
                       >
                         {busyId === member.id ? 'Saving…' : 'Save role'}
                       </button>
@@ -181,7 +185,7 @@ export function OrgMembers({ orgId, canManage, currentUser }: {
                             type="button"
                             className={css.danger}
                             disabled={busyId !== ''}
-                            onClick={() => { void act(member.id, () => removeMember(member.id), `${member.user} was removed.`) }}
+                            onClick={() => { void act(member.id, () => removeMember(orgId, member.id), `${member.user} was removed.`) }}
                           >
                             Confirm remove
                           </button>
@@ -270,7 +274,7 @@ export function OrgMembers({ orgId, canManage, currentUser }: {
                     type="button"
                     className={css.secondary}
                     disabled={busyId !== ''}
-                    onClick={() => { void act(invite.id, () => revokeInvite(invite.id), 'Invitation revoked.') }}
+                    onClick={() => { void act(invite.id, () => revokeInvite(orgId, invite.id), 'Invitation revoked.') }}
                   >
                     Revoke
                   </button>

@@ -4,9 +4,9 @@
  * Records, memory and pages exist twice once an organisation is configured:
  * a person's own archive under `users/<uid>/`, and the shared one the whole
  * organisation reads under `orgs/<name>/`. The backend that answers a read
- * decides what `scope=org` means; this module only remembers the reader's
- * choice and puts it on the request, so an engine that does not know the
- * parameter simply ignores it and answers as it always did.
+ * decides what the shared side means; this module only remembers the reader's
+ * choice and puts it on the request as the engine's `X-Rebar-Org` header, so
+ * an engine that does not know it answers as it always did.
  *
  * The choice is a browser preference, like the composer's tool picker: it
  * changes what this browser asks for, never what the engine stores.
@@ -19,8 +19,14 @@ export type WorkspaceScope = 'personal' | 'org'
 /** The stored preference key. */
 export const SCOPE_KEY = 'dsh.rebar.scope'
 
+/** The stored organisation the shared scope names. */
+export const ORG_KEY = 'dsh.rebar.org'
+
 /** Fired on the window when the scope is written, carrying its key. */
 const SCOPE_CHANGED = 'rebar:scope'
+
+/** Fired on the window when the selected organisation is written. */
+const ORG_CHANGED = 'rebar:org'
 
 /**
  * Read the remembered scope.
@@ -44,19 +50,50 @@ export function writeScope(scope: WorkspaceScope): void {
   } catch {
     // storage refused: the surface still shows the new scope for this session
   }
-  window.dispatchEvent(new CustomEvent(SCOPE_CHANGED, { detail: SCOPE_KEY }))
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SCOPE_CHANGED, { detail: SCOPE_KEY }))
+  }
 }
 
 /**
- * The query suffix a read carries for a scope.
- *
- * Personal is the engine's default, so it adds nothing; naming it explicitly
- * would change every existing request line for no gain.
- * @param scope - the scope to ask for; the remembered one by default.
- * @returns `?scope=org`, or an empty string for personal.
+ * The organisation the shared scope names.
+ * @returns the stored id, or an empty string when none is selected.
  */
-export function scopeQuery(scope: WorkspaceScope = readScope()): string {
-  return scope === 'org' ? '?scope=org' : ''
+export function readSelectedOrg(): string {
+  try {
+    return window.localStorage.getItem(ORG_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Remember which organisation the shared scope is about.
+ * @param orgId - the organisation id, or null to forget it.
+ */
+export function writeSelectedOrg(orgId: string | null): void {
+  try {
+    if (orgId === null || orgId === '') window.localStorage.removeItem(ORG_KEY)
+    else window.localStorage.setItem(ORG_KEY, orgId)
+  } catch {
+    // storage refused: the header is simply not added for this session
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ORG_CHANGED, { detail: ORG_KEY }))
+  }
+}
+
+/**
+ * The headers that ask the engine for a workspace.
+ *
+ * The organisation is sent only while the shared scope is selected: a
+ * remembered id with personal scope selected must not quietly redirect a
+ * read. No header is the engine's personal default.
+ * @returns `{ 'X-Rebar-Org': id }`, or an empty object.
+ */
+export function orgScopeHeaders(): Record<string, string> {
+  const org = readSelectedOrg()
+  return readScope() === 'org' && org !== '' ? { 'X-Rebar-Org': org } : {}
 }
 
 /**

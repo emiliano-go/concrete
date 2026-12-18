@@ -131,7 +131,7 @@ export function OrgSettingsPanel({ orgId, canManage }: {
     setError('')
     setNotice('')
     try {
-      const next = await saveOrgSettings(values, loaded)
+      const next = await saveOrgSettings(orgId, values, loaded)
       setLoaded(next)
       setDraft({
         attentionWindow: next.attentionWindow,
@@ -145,7 +145,7 @@ export function OrgSettingsPanel({ orgId, canManage }: {
       setError(reasonOf(why))
       setPhase('ready')
     }
-  }, [loaded])
+  }, [loaded, orgId])
 
   const allowed = canManage && loaded !== null && draft !== null
   const dirty = draft !== null && loaded !== null

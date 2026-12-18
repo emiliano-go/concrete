@@ -39,32 +39,31 @@ The row takes no configuration. Its two runtime knobs are environment values rea
 |---|---|---|
 | `REBAR_ORGAN_ORIGIN` | `http://127.0.0.1:8791` | Origin of the local REBAR engine the `/v1/rebar` dashboard proxy forwards to. |
 
-### Organization API contract (expected)
+### Organization API contract
 
-The Organization page and the workspace switcher call the paths below through the same `/v1/rebar` proxy. They are a contract with the engine, not routes this package creates: an engine that does not serve them answers `404`, `405` or `501`, and the UI then says the surface is not deployed while still showing the identity carried by `GET /v1/rebar/records`.
+The Organization page and the workspace switcher call the paths below through the same `/v1/rebar` proxy. They are the REBAR engine's own organisation surface, not routes this package creates: an engine that does not serve them answers `404`, `405` or `501`, and the UI then says the surface is not deployed while still showing the identity carried by `GET /v1/rebar/records`.
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
-| `GET` | `/v1/rebar/org/me` | — | `{ user: { id, name, email, role, admin }, workspace, org, orgs, orgMode }` |
-| `GET` | `/v1/rebar/org` | — | `{ orgs: [{ id, name, role, memberCount, mode }] }` |
-| `POST` | `/v1/rebar/org` | `{ name }` | `{ org }` |
-| `POST` | `/v1/rebar/org/select` | `{ orgId: string \| null }` | `{ org, orgMode }` |
-| `POST` | `/v1/rebar/org/mode` | `{ enabled: boolean }` | `{ orgMode }` |
-| `GET` | `/v1/rebar/org/members?org=` | — | `{ members: [{ id, user, email, role, status, joinedAt }] }` |
-| `PATCH` | `/v1/rebar/org/members/:id` | `{ role }` | `{ member }` |
-| `DELETE` | `/v1/rebar/org/members/:id` | — | any `2xx` |
-| `GET` | `/v1/rebar/org/invites` | — | `{ invites: [{ id, email, role, status, createdAt, expiresAt }] }` |
-| `POST` | `/v1/rebar/org/invites` | `{ email, role }` | `{ invite }` |
-| `DELETE` | `/v1/rebar/org/invites/:id` | — | any `2xx` |
-| `GET` | `/v1/rebar/org/settings?org=` | — | `{ settings: { attention_window, doc_context_window, caps, defaults, attentionChoices, documentChoices } }` |
-| `POST` | `/v1/rebar/org/settings` | `{ attentionWindow, documentWindow, caps }` | `{ settings }` |
-| `GET` | `/v1/rebar/users` | — | `{ users: [{ id, name, email, role, status, orgs }] }` |
+| `GET` | `/v1/rebar/me` | — | `{ user, admin, profile: { id, display_name, email }, onboarding, orgs: [{ id, name, role, join_mode, members, created }] }` |
+| `GET` | `/v1/rebar/orgs` | — | `{ orgs: [...] }`, or every organisation for a platform admin with `?all=1` |
+| `POST` | `/v1/rebar/orgs` | `{ name, slug? }` | `{ org }` |
+| `GET` | `/v1/rebar/orgs/:org` | — | `{ org, role, members }` |
+| `POST` | `/v1/rebar/orgs/:org` | `{ name?, join_mode? }` or `{ delete: true }` | `{ org }` or `{ deleted: true }` |
+| `GET` | `/v1/rebar/orgs/:org/members` | — | `{ members: [{ user, role, joined, invited_by }], count }` |
+| `POST` | `/v1/rebar/orgs/:org/members` | `{ action: 'add' \| 'remove' \| 'role', user, role? }` | `{ member, role }` or `{ removed }` |
+| `GET` | `/v1/rebar/orgs/:org/invites` | — | `{ invites: [{ id, prefix, role, email, created, expires, max_uses, uses, revoked }] }` |
+| `POST` | `/v1/rebar/orgs/:org/invites` | `{ action: 'create', role, email?, expires_days?, max_uses? }` or `{ action: 'revoke', id }` | `{ id, code, expires, ... }` or `{ revoked }` |
+| `POST` | `/v1/rebar/invites/accept` | `{ code }` | `{ org, user, role }` |
+| `GET` | `/v1/rebar/orgs/:org/settings` | — | `{ settings, windows, caps, defaults, quota, join_mode, role }` |
+| `POST` | `/v1/rebar/orgs/:org/settings` | `{ caps: { attention_window?, doc_context_window?, ... }, join_mode?, quota? }` | the settings report again |
+| `GET` | `/v1/rebar/users` | — | `{ users: [{ id, name, email, role, status, orgs }] }` (platform admin only) |
 
-`401` means the browser presented no accepted identity, `403` means the person is known but not an admin for that action, and `5xx` is a real failure with a retry. The client is deliberately liberal about envelopes (`settings` or a bare report, `org` or a bare row) and strict about values it writes: an attention or document value the engine did not offer is refused before the request, and a cap name the engine does not know comes back as the engine's own refusal.
+`401` means the browser presented no accepted identity, `403` means the person is known but not allowed for that action, and `5xx` is a real failure with a retry. The client is deliberately liberal about envelopes (`settings` or a bare report, `org` or a bare row) and strict about values it writes: an attention or document value the engine did not offer is refused before the request, and a cap name the engine does not know comes back as the engine's own refusal.
 
 Every path is configurable at runtime: a deployment may set `window.__REBAR_ORG_API__` before the bundle boots, and an embedding or test may call `configureOrgApi`. The defaults are exported as `DEFAULT_ORG_ENDPOINTS`.
 
-The data-scope control stores its choice under `dsh.rebar.scope` and adds `?scope=org` to the records, memory and capabilities reads when the shared side is selected; an engine that does not know the parameter ignores it.
+Which workspace a read or turn belongs to is per request, not server state: the dashboard stores the selected organisation under `dsh.rebar.org` and the organisation-mode switch under `dsh.rebar.scope`, and when the shared side is selected it sends `X-Rebar-Org: <org>` on records, memory and capabilities reads (chat turns accept the same header or an `org` field in the body). Choosing a workspace or flipping the mode therefore changes only what this browser asks for next; the engine checks membership and refuses a non-member with `403`.
 
 The shipped row in `packages/bundle/web-app/cordis.patch.yml` is the whole mount:
 

@@ -12,11 +12,18 @@
  * serves, so the switcher can still say who you are on an engine without an
  * organisation API.
  *
- * The expected contract is documented in the package README. Endpoints are
- * configurable at runtime - `configureOrgApi` for a test or an embedding, or
- * `window.__REBAR_ORG_API__` for a deployment that mounts the surface under a
- * different path - because the backend is allowed to choose its own names.
+ * The contract is the engine's organisation surface, documented in the
+ * package README. Endpoints are configurable at runtime - `configureOrgApi`
+ * for a test or an embedding, or `window.__REBAR_ORG_API__` for a deployment
+ * that mounts the surface under a different path.
  */
+import {
+  orgScopeHeaders,
+  readScope,
+  readSelectedOrg,
+  writeScope,
+  writeSelectedOrg,
+} from './orgScope.ts'
 import {
   ATTENTION_CHOICES,
   ATTENTION_DEFAULT,
@@ -83,6 +90,8 @@ export interface OrgInvite {
   readonly status: string
   readonly createdAt: string
   readonly expiresAt: string
+  /** The one-time code to share; the engine stores only its hash. */
+  readonly code: string
 }
 
 /** One row of the operator's user directory. */
@@ -125,18 +134,10 @@ export interface OrgSettingsDraft {
 export interface OrgApiEndpoints {
   /** Who the reader is, with their organisations. */
   readonly me: string
-  /** List and create organisations. */
+  /** List and create organisations; every per-organisation path hangs off it. */
   readonly orgs: string
-  /** Choose the active organisation (or the personal workspace). */
-  readonly select: string
-  /** Turn organisation mode on or off. */
-  readonly mode: string
-  /** List, change and remove members. */
-  readonly members: string
-  /** List, create and revoke invitations. */
-  readonly invites: string
-  /** Read and write the organisation's defaults. */
-  readonly settings: string
+  /** Redeem an invitation code into the signed-in person's account. */
+  readonly accept: string
   /** The operator's user directory. */
   readonly users: string
   /** The records answer used for identity when there is no organisation API. */
@@ -145,13 +146,9 @@ export interface OrgApiEndpoints {
 
 /** The contract this client is written against. */
 export const DEFAULT_ORG_ENDPOINTS: OrgApiEndpoints = Object.freeze({
-  me: '/v1/rebar/org/me',
-  orgs: '/v1/rebar/org',
-  select: '/v1/rebar/org/select',
-  mode: '/v1/rebar/org/mode',
-  members: '/v1/rebar/org/members',
-  invites: '/v1/rebar/org/invites',
-  settings: '/v1/rebar/org/settings',
+  me: '/v1/rebar/me',
+  orgs: '/v1/rebar/orgs',
+  accept: '/v1/rebar/invites/accept',
   users: '/v1/rebar/users',
   records: '/v1/rebar/records',
 })
@@ -195,6 +192,34 @@ export function resetOrgApi(): void {
 export function orgEndpoints(): OrgApiEndpoints {
   const fromWindow = typeof window === 'undefined' ? undefined : window.__REBAR_ORG_API__
   return { ...DEFAULT_ORG_ENDPOINTS, ...fromWindow, ...configured }
+}
+
+/** The organisation collection, without a trailing slash. */
+function orgBase(): string {
+  return orgEndpoints().orgs.replace(/\/+$/, '')
+}
+
+/**
+ * The organisation one request is about: the argument, else the selected one.
+ * @param orgId - an explicit organisation, or empty for the active one.
+ * @returns the id.
+ * @throws OrgApiError when neither names one.
+ */
+export function activeOrgId(orgId = ''): string {
+  const id = orgId.trim() !== '' ? orgId.trim() : readSelectedOrg()
+  if (id === '') throw new OrgApiError('invalid', 'choose an organization first')
+  return id
+}
+
+/**
+ * One organisation's path, with the id interpolated as one component.
+ * @param orgId - the organisation, or empty for the active one.
+ * @param sub - an optional sub-resource (`members`, `invites`, `settings`).
+ * @returns the engine path.
+ */
+export function orgPath(orgId = '', sub = ''): string {
+  const base = `${orgBase()}/${encodeURIComponent(activeOrgId(orgId))}`
+  return sub === '' ? base : `${base}/${sub}`
 }
 
 /** How long one organisation request waits before it is reported as a timeout. */
@@ -375,6 +400,7 @@ async function request(path: string, options: RequestOptions = {}, signal?: Abor
       headers: {
         accept: 'application/json',
         'x-rebar-ui': '1',
+        ...orgScopeHeaders(),
         ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
         ...options.headers,
       },
@@ -466,24 +492,26 @@ export async function loadIdentity(signal?: AbortSignal): Promise<OrgIdentity> {
     throw why
   }
   const outer = objectOf(body) ?? {}
-  const userRecord = objectOf(outer.user)
-  const user = firstText(userRecord?.id, userRecord?.name, outer.user, outer.userId, outer.username)
-  const orgRecord = objectOf(outer.org)
-  const activeId = firstText(orgRecord?.id, orgRecord?.orgId, orgRecord?.slug, outer.orgId)
-  const org = orgRecord === undefined ? null : orgOf(orgRecord, activeId)
+  const profile = objectOf(outer.profile) ?? {}
+  const user = firstText(outer.user, profile.id, outer.userId, outer.username)
   const orgs = orgsOf(outer.orgs ?? outer.organizations ?? outer.organisations)
-  const role = roleOf(userRecord?.role ?? outer.role ?? org?.role)
-  const admin = boolOf(userRecord?.admin ?? outer.admin ?? outer.isAdmin) ?? role === 'admin'
-  const orgMode = boolOf(outer.orgMode ?? outer.mode) ?? org?.mode ?? org !== null
+  const selected = readSelectedOrg()
+  if (selected !== '' && !orgs.some(row => row.id === selected)) writeSelectedOrg(null)
+  const activeId = selected !== '' && orgs.some(row => row.id === selected) ? selected : ''
+  const org = orgs.find(row => row.id === activeId) ?? null
+  const rows = orgs.map(row => ({ ...row, mode: row.id === activeId }))
+  const admin = boolOf(outer.admin ?? outer.isAdmin) ?? false
+  const role = org?.role ?? 'member'
+  const orgMode = org !== null && readScope() === 'org'
   return {
     user: user === '' ? 'default' : user,
-    displayName: firstText(userRecord?.name, userRecord?.displayName, outer.displayName, user),
-    email: firstText(userRecord?.email, outer.email),
+    displayName: firstText(profile.display_name, profile.displayName, profile.name, user),
+    email: firstText(profile.email),
     role,
     admin,
-    workspace: firstText(outer.workspace, objectOf(outer.workspace)?.id, org?.id, user),
+    workspace: org === null ? firstText(profile.id, user) : `org-${org.id}`,
     org,
-    orgs,
+    orgs: rows,
     orgMode,
     source: 'org',
   }
@@ -528,27 +556,28 @@ export async function createOrg(name: string, signal?: AbortSignal): Promise<Org
 
 /**
  * Choose the workspace reads and turns belong to.
+ *
+ * Selection is a property of this browser, not of the engine: every later
+ * request carries the choice as `X-Rebar-Org`, so two tabs may read two
+ * workspaces without either one changing what the other asks for.
  * @param orgId - the organisation id, or null for the personal workspace.
- * @param signal - caller cancellation.
- * @returns the selected organisation, or null, and whether organisation mode is on.
+ * @returns the selected id, and whether organisation mode is on.
  */
-export async function selectOrg(orgId: string | null, signal?: AbortSignal): Promise<{ org: OrgSummary | null; orgMode: boolean }> {
-  const body = objectOf(await request(orgEndpoints().select, { method: 'POST', body: { orgId } }, signal)) ?? {}
-  const org = orgOf(body.org ?? body.organization ?? body.organisation)
-  const orgMode = boolOf(body.orgMode ?? body.mode) ?? org !== null
-  return { org, orgMode }
+export async function selectOrg(orgId: string | null): Promise<{ orgId: string | null; orgMode: boolean }> {
+  writeSelectedOrg(orgId)
+  const orgMode = orgId !== null
+  writeScope(orgMode ? 'org' : 'personal')
+  return { orgId, orgMode }
 }
 
 /**
  * Turn organisation mode on or off.
  * @param enabled - the state to set.
- * @param signal - caller cancellation.
- * @returns whether the engine reports it on.
+ * @returns whether organisation mode is on afterwards.
  */
-export async function setOrgMode(enabled: boolean, signal?: AbortSignal): Promise<boolean> {
-  const body = objectOf(await request(orgEndpoints().mode, { method: 'POST', body: { enabled } }, signal)) ?? {}
-  const mode = boolOf(body.orgMode ?? body.mode ?? body.enabled)
-  if (mode === undefined) throw new OrgApiError('invalid', 'the engine did not say whether organization mode changed')
+export async function setOrgMode(enabled: boolean): Promise<boolean> {
+  const mode = enabled && readSelectedOrg() !== ''
+  writeScope(mode ? 'org' : 'personal')
   return mode
 }
 
@@ -564,7 +593,7 @@ function memberOf(value: unknown): OrgMember | null {
     email: firstText(record.email),
     role: roleOf(record.role),
     status: firstText(record.status, record.state) || 'active',
-    joinedAt: firstText(record.joinedAt, record.joined_at, record.createdAt),
+    joinedAt: firstText(record.joinedAt, record.joined_at, record.joined, record.createdAt),
   }
 }
 
@@ -575,10 +604,8 @@ function memberOf(value: unknown): OrgMember | null {
  * @returns the members.
  */
 export async function listMembers(orgId = '', signal?: AbortSignal): Promise<readonly OrgMember[]> {
-  const base = orgEndpoints().members
-  const path = orgId === '' ? base : `${base}?org=${encodeURIComponent(orgId)}`
   const found: OrgMember[] = []
-  for (const row of listOf(await request(path, {}, signal), 'members', 'users', 'items', 'data')) {
+  for (const row of listOf(await request(orgPath(orgId, 'members'), {}, signal), 'members', 'users', 'items', 'data')) {
     const member = memberOf(row)
     if (member !== null) found.push(member)
   }
@@ -587,27 +614,43 @@ export async function listMembers(orgId = '', signal?: AbortSignal): Promise<rea
 
 /**
  * Change one member's role.
- * @param memberId - the member row.
+ * @param orgId - the organisation.
+ * @param memberId - the member's user id.
  * @param role - the role to grant.
  * @param signal - caller cancellation.
  * @returns the member as the engine reports it.
  */
-export async function changeMemberRole(memberId: string, role: OrgRole, signal?: AbortSignal): Promise<OrgMember> {
-  const path = `${orgEndpoints().members}/${encodeURIComponent(memberId)}`
-  const body = await request(path, { method: 'PATCH', body: { role } }, signal)
+export async function changeMemberRole(orgId: string, memberId: string, role: OrgRole, signal?: AbortSignal): Promise<OrgMember> {
+  const body = await request(orgPath(orgId, 'members'), {
+    method: 'POST',
+    body: { action: 'role', user: memberId, role },
+  }, signal)
   const record = objectOf(body)
+  const named = firstText(record?.member, record?.user, memberId)
   const member = memberOf(record?.member ?? record ?? body)
+    ?? (named === '' ? null : {
+      id: named,
+      user: named,
+      email: firstText(record?.email),
+      role: roleOf(record?.role ?? role),
+      status: 'active',
+      joinedAt: '',
+    })
   if (member === null) throw new OrgApiError('invalid', 'the engine did not return the changed member')
   return member
 }
 
 /**
  * Remove one member from the active organisation.
- * @param memberId - the member row.
+ * @param orgId - the organisation.
+ * @param memberId - the member's user id.
  * @param signal - caller cancellation.
  */
-export async function removeMember(memberId: string, signal?: AbortSignal): Promise<void> {
-  await request(`${orgEndpoints().members}/${encodeURIComponent(memberId)}`, { method: 'DELETE' }, signal)
+export async function removeMember(orgId: string, memberId: string, signal?: AbortSignal): Promise<void> {
+  await request(orgPath(orgId, 'members'), {
+    method: 'POST',
+    body: { action: 'remove', user: memberId },
+  }, signal)
 }
 
 /** A shape check strict enough to catch typos before the engine has to. */
@@ -628,14 +671,15 @@ export function checkEmail(email: string): string {
 /**
  * Invite one person to the active organisation.
  * @param email - their address.
+ * @param orgId - the organisation.
  * @param role - what they may do once they join.
  * @param signal - caller cancellation.
  * @returns the invitation as the engine recorded it.
  */
-export async function inviteMember(email: string, role: OrgRole, signal?: AbortSignal): Promise<OrgInvite> {
-  const body = await request(orgEndpoints().invites, {
+export async function inviteMember(orgId: string, email: string, role: OrgRole, signal?: AbortSignal): Promise<OrgInvite> {
+  const body = await request(orgPath(orgId, 'invites'), {
     method: 'POST',
-    body: { email: checkEmail(email), role },
+    body: { action: 'create', email: checkEmail(email), role },
   }, signal)
   const record = objectOf(body)
   const invite = inviteOf(record?.invite ?? record ?? body)
@@ -650,24 +694,29 @@ function inviteOf(value: unknown): OrgInvite | null {
   const email = firstText(record.email, record.address, record.invitee)
   const id = firstText(record.id, record.inviteId, record.invite_id, email)
   if (id === '' && email === '') return null
+  const revoked = record.revoked === true
+  const accepted = Array.isArray(record.accepted_by) && record.accepted_by.length > 0
   return {
     id,
     email,
     role: roleOf(record.role),
-    status: firstText(record.status, record.state) || 'pending',
-    createdAt: firstText(record.createdAt, record.created_at),
-    expiresAt: firstText(record.expiresAt, record.expires_at),
+    status: firstText(record.status, record.state)
+      || (revoked ? 'revoked' : accepted ? 'accepted' : 'pending'),
+    createdAt: firstText(record.createdAt, record.created_at, record.created),
+    expiresAt: firstText(record.expiresAt, record.expires_at, record.expires),
+    code: firstText(record.code),
   }
 }
 
 /**
  * Read the outstanding invitations of the active organisation.
+ * @param orgId - the organisation.
  * @param signal - caller cancellation.
  * @returns the invitations.
  */
-export async function listInvites(signal?: AbortSignal): Promise<readonly OrgInvite[]> {
+export async function listInvites(orgId: string, signal?: AbortSignal): Promise<readonly OrgInvite[]> {
   const found: OrgInvite[] = []
-  for (const row of listOf(await request(orgEndpoints().invites, {}, signal), 'invites', 'invitations', 'items', 'data')) {
+  for (const row of listOf(await request(orgPath(orgId, 'invites'), {}, signal), 'invites', 'invitations', 'items', 'data')) {
     const invite = inviteOf(row)
     if (invite !== null) found.push(invite)
   }
@@ -676,11 +725,31 @@ export async function listInvites(signal?: AbortSignal): Promise<readonly OrgInv
 
 /**
  * Revoke one invitation.
+ * @param orgId - the organisation.
  * @param inviteId - the invitation row.
  * @param signal - caller cancellation.
  */
-export async function revokeInvite(inviteId: string, signal?: AbortSignal): Promise<void> {
-  await request(`${orgEndpoints().invites}/${encodeURIComponent(inviteId)}`, { method: 'DELETE' }, signal)
+export async function revokeInvite(orgId: string, inviteId: string, signal?: AbortSignal): Promise<void> {
+  await request(orgPath(orgId, 'invites'), {
+    method: 'POST',
+    body: { action: 'revoke', id: inviteId },
+  }, signal)
+}
+
+/**
+ * Redeem an invitation code into the signed-in person's account.
+ * @param code - the code an admin shared.
+ * @param signal - caller cancellation.
+ * @returns the organisation joined and the role it granted.
+ */
+export async function acceptInvite(code: string, signal?: AbortSignal): Promise<{ orgId: string; role: OrgRole }> {
+  const body = objectOf(await request(orgEndpoints().accept, {
+    method: 'POST',
+    body: { code: code.trim() },
+  }, signal)) ?? {}
+  const orgId = firstText(body.org, body.orgId, body.organization)
+  if (orgId === '') throw new OrgApiError('invalid', 'the engine accepted nothing that names an organization')
+  return { orgId, role: roleOf(body.role) }
 }
 
 /** The caps object from an answer, keeping only finite non-negative numbers. */
@@ -713,9 +782,7 @@ function choicesOf(value: unknown, fallback: readonly number[]): readonly number
  * @returns the settings.
  */
 export async function loadOrgSettings(orgId = '', signal?: AbortSignal): Promise<OrgSettings> {
-  const base = orgEndpoints().settings
-  const path = orgId === '' ? base : `${base}?org=${encodeURIComponent(orgId)}`
-  return parseOrgSettings(await request(path, {}, signal))
+  return parseOrgSettings(await request(orgPath(orgId, 'settings'), {}, signal))
 }
 
 /**
@@ -727,31 +794,52 @@ export async function loadOrgSettings(orgId = '', signal?: AbortSignal): Promise
  */
 export function parseOrgSettings(body: unknown): OrgSettings {
   const outer = objectOf(body) ?? {}
-  const settings = objectOf(outer.settings) ?? outer
+  // A report may carry its fields beside an empty `settings` object; the
+  // inner document wins where it says something, the outer fills the rest.
+  const settings = { ...outer, ...(objectOf(outer.settings) ?? {}) }
   const windows = objectOf(settings.windows)
   const capsRecord = objectOf(settings.caps) ?? objectOf(outer.caps)
   const defaults = objectOf(settings.defaults) ?? objectOf(outer.defaults)
+  const attentionWindow = objectOf(windows?.attention)
+  const documentWindow = objectOf(windows?.document)
   const attention = firstWindow(
     settings.attentionWindow, settings.attention_window,
-    objectOf(windows?.attention)?.window,
+    attentionWindow?.window,
     objectOf(capsRecord?.attention_window)?.value,
   )
   const document = firstWindow(
     settings.documentWindow, settings.document_window, settings.doc_context_window, settings.docContextWindow,
-    objectOf(windows?.document)?.window,
+    documentWindow?.window,
     objectOf(capsRecord?.doc_context_window)?.value,
   )
   if (attention === undefined && document === undefined) {
     throw new OrgApiError('invalid', 'the engine answered without either model window')
   }
+  const caps = capsOf(capsRecord)
+  // The two model windows have their own controls; a caps row for them would
+  // be a second writer of the same value.
+  delete caps.attention_window
+  delete caps.doc_context_window
   return {
     attentionWindow: attention ?? ATTENTION_DEFAULT,
     documentWindow: document ?? DOCUMENT_DEFAULT,
-    caps: capsOf(capsRecord),
-    attentionChoices: choicesOf(settings.attentionChoices ?? settings.attention_choices, ATTENTION_CHOICES),
-    documentChoices: choicesOf(settings.documentChoices ?? settings.document_choices, DOCUMENT_CHOICES),
-    attentionDefault: firstWindow(defaults?.attentionWindow, defaults?.attention_window) ?? ATTENTION_DEFAULT,
-    documentDefault: firstWindow(defaults?.documentWindow, defaults?.document_window) ?? DOCUMENT_DEFAULT,
+    caps,
+    attentionChoices: choicesOf(
+      settings.attentionChoices ?? settings.attention_choices ?? attentionWindow?.trained_profiles,
+      ATTENTION_CHOICES,
+    ),
+    documentChoices: choicesOf(
+      settings.documentChoices ?? settings.document_choices ?? documentWindow?.selectable,
+      DOCUMENT_CHOICES,
+    ),
+    attentionDefault: firstWindow(
+      attentionWindow?.default, defaults?.attentionWindow, defaults?.attention_window,
+      objectOf(defaults?.attention_window)?.default,
+    ) ?? ATTENTION_DEFAULT,
+    documentDefault: firstWindow(
+      documentWindow?.default, defaults?.documentWindow, defaults?.document_window,
+      objectOf(defaults?.doc_context_window)?.default,
+    ) ?? DOCUMENT_DEFAULT,
   }
 }
 
@@ -783,24 +871,33 @@ export function checkSettingsDraft(draft: OrgSettingsDraft, settings: OrgSetting
 
 /**
  * Save one organisation's settings as a batch.
+ * @param orgId - the organisation.
  * @param draft - the edited values.
  * @param settings - what the engine currently offers, for validation.
  * @param signal - caller cancellation.
  * @returns the settings as the engine reports them after the write.
  */
 export async function saveOrgSettings(
+  orgId: string,
   draft: OrgSettingsDraft,
   settings: OrgSettings,
   signal?: AbortSignal,
 ): Promise<OrgSettings> {
   const checked = checkSettingsDraft(draft, settings)
-  const body = await request(orgEndpoints().settings, {
+  // Only what changed is written: attention is a property of the selected
+  // weights, and re-validating an unchanged value can fail on a machine that
+  // has no checkpoint for it.
+  const caps: Record<string, number> = { ...checked.caps }
+  if (checked.attentionWindow !== settings.attentionWindow) {
+    caps.attention_window = checked.attentionWindow
+  }
+  if (checked.documentWindow !== settings.documentWindow) {
+    caps.doc_context_window = checked.documentWindow
+  }
+  if (Object.keys(caps).length === 0) return settings
+  const body = await request(orgPath(orgId, 'settings'), {
     method: 'POST',
-    body: {
-      attentionWindow: checked.attentionWindow,
-      documentWindow: checked.documentWindow,
-      caps: checked.caps,
-    },
+    body: { caps },
   }, signal)
   return parseOrgSettings(body)
 }

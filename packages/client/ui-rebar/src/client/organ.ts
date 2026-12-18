@@ -6,12 +6,12 @@
  * endpoint: nothing here writes, and a page that cannot reach the organ says so
  * rather than drawing an empty table.
  *
- * A read carries the reader's scope (`?scope=org` when the shared side is
+ * A read carries the reader's scope (`X-Rebar-Org` when the shared side is
  * selected), so records, memory and pages can be asked about the organisation
- * instead of the person. An engine that does not know the parameter ignores
- * it and answers exactly as before.
+ * instead of the person. An engine that does not know the header answers
+ * exactly as before, from the person's workspace.
  */
-import { scopeQuery } from './orgScope.ts'
+import { orgScopeHeaders } from './orgScope.ts'
 
 /**
  * Where the organ answers, relative to the page that is asking.
@@ -26,6 +26,11 @@ export const ORGAN_ORIGIN = ''
 const ORGAN = ORGAN_ORIGIN
 /** Marks requests from the loopback dashboard; never an auth secret alone. */
 export const ORGAN_UI_HEADERS = { 'X-Rebar-UI': '1' } as const
+
+/** The dashboard mark plus the workspace the reader selected, if any. */
+function organHeaders(): Record<string, string> {
+  return { ...ORGAN_UI_HEADERS, ...orgScopeHeaders() }
+}
 
 /** How long the organ is given before the page gives up on it. */
 const PATIENCE_MS = 4000
@@ -65,8 +70,8 @@ function patience(given?: AbortSignal): AbortSignal | undefined {
 async function readBody(signal?: AbortSignal): Promise<{ readonly tools?: Record<string, unknown> }> {
   const timer = patience(signal)
   const response = await fetch(
-    `${ORGAN}/v1/rebar/records${scopeQuery()}`,
-    timer === undefined ? { headers: ORGAN_UI_HEADERS } : { signal: timer, headers: ORGAN_UI_HEADERS },
+    `${ORGAN}/v1/rebar/records`,
+    timer === undefined ? { headers: organHeaders() } : { signal: timer, headers: organHeaders() },
   )
   if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
   return await response.json() as { readonly tools?: Record<string, unknown> }
@@ -210,8 +215,8 @@ function capabilityOf(value: unknown): OrganCapability | null {
 export async function readCapabilities(signal?: AbortSignal): Promise<readonly OrganCapability[]> {
   const timer = patience(signal)
   const response = await fetch(
-    `${ORGAN}/v1/rebar/capabilities${scopeQuery()}`,
-    timer === undefined ? { headers: ORGAN_UI_HEADERS } : { signal: timer, headers: ORGAN_UI_HEADERS },
+    `${ORGAN}/v1/rebar/capabilities`,
+    timer === undefined ? { headers: organHeaders() } : { signal: timer, headers: organHeaders() },
   )
   if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
   const body = await response.json() as { readonly tools?: unknown }
@@ -314,8 +319,8 @@ function memoryItemOf(value: unknown): OrganMemoryItem | null {
 export async function readMemory(signal?: AbortSignal): Promise<readonly OrganMemory[]> {
   const timer = patience(signal)
   const response = await fetch(
-    `${ORGAN}/v1/rebar/memory${scopeQuery()}`,
-    timer === undefined ? { headers: ORGAN_UI_HEADERS } : { signal: timer, headers: ORGAN_UI_HEADERS },
+    `${ORGAN}/v1/rebar/memory`,
+    timer === undefined ? { headers: organHeaders() } : { signal: timer, headers: organHeaders() },
   )
   if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
   const body = await response.json() as Record<string, unknown>

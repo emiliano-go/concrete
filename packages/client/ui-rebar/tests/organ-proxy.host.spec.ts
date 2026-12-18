@@ -126,18 +126,42 @@ describe('the organ proxy', () => {
     vi.stubEnv(PROXY_TOKEN_ENV, 'proxy-secret')
     const { ctx, origin } = await dashboard()
     try {
-      const response = await fetch(`${origin}${ORGAN_ROUTE}/org/me`, {
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/me`, {
         headers: { [CF_ACCESS_EMAIL_HEADER]: 'ana@example.com' },
       })
       expect(response.status).toBe(200)
       expect(seen).toEqual([{
         method: 'GET',
-        url: '/v1/rebar/org/me',
+        url: '/v1/rebar/me',
         ui: '1',
         user: 'ana',
         proxyToken: 'proxy-secret',
         body: '',
       }])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('forwards the workspace header the dashboard selected', async () => {
+    const headers: Array<Record<string, unknown>> = []
+    const upstream = createServer((req, res) => {
+      headers.push(req.headers)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{"user":"org-acme"}')
+    })
+    engines.push(upstream)
+    upstream.listen(0, '127.0.0.1')
+    await once(upstream, 'listening')
+    const origin = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`
+    vi.stubEnv(ORGAN_ORIGIN_ENV, origin)
+    const { ctx, origin: dashboardOrigin } = await dashboard()
+    try {
+      const response = await fetch(`${dashboardOrigin}${ORGAN_ROUTE}/records`, {
+        headers: { 'X-Rebar-Org': 'acme' },
+      })
+      expect(response.status).toBe(200)
+      expect(headers[0]?.['x-rebar-org']).toBe('acme')
     } finally {
       await ctx.fiber.dispose()
     }

@@ -124,9 +124,9 @@ describe('the workspace switcher', () => {
 describe('the organization page', () => {
   it('draws the identity and creates an organization', async () => {
     route({
-      '/v1/rebar/org/members': { members: [] },
-      '/v1/rebar/org/invites': { invites: [] },
-      '/v1/rebar/org/settings': { attention_window: 2048, doc_context_window: 32768 },
+      '/v1/rebar/orgs/acme/members': { members: [] },
+      '/v1/rebar/orgs/acme/invites': { invites: [] },
+      '/v1/rebar/orgs/acme/settings': { attention_window: 2048, doc_context_window: 32768 },
     })
     const addOrg = vi.fn(async (name: string) => ({ ...ACME, id: 'labs', name }))
     const chooseOrg = vi.fn(async () => {})
@@ -154,9 +154,9 @@ describe('the organization page', () => {
 
   it('turns organization mode on for an admin and refuses it for a member', async () => {
     route({
-      '/v1/rebar/org/members': { members: [] },
-      '/v1/rebar/org/invites': { invites: [] },
-      '/v1/rebar/org/settings': { attention_window: 2048, doc_context_window: 32768 },
+      '/v1/rebar/orgs/acme/members': { members: [] },
+      '/v1/rebar/orgs/acme/invites': { invites: [] },
+      '/v1/rebar/orgs/acme/settings': { attention_window: 2048, doc_context_window: 32768 },
     })
     const setMode = vi.fn(async () => {})
     const { unmount } = render(<PagesOrg org={controllerOf({ setMode })} />)
@@ -176,9 +176,9 @@ describe('the organization page', () => {
 
   it('hides every admin control from a member but keeps the read-only values', async () => {
     route({
-      '/v1/rebar/org/members': { members: [{ id: 'm1', user: 'ana', role: 'member' }] },
-      '/v1/rebar/org/invites': { invites: [] },
-      '/v1/rebar/org/settings': { attention_window: 2048, doc_context_window: 32768 },
+      '/v1/rebar/orgs/acme/members': { members: [{ id: 'm1', user: 'ana', role: 'member' }] },
+      '/v1/rebar/orgs/acme/invites': { invites: [] },
+      '/v1/rebar/orgs/acme/settings': { attention_window: 2048, doc_context_window: 32768 },
     })
     render(<PagesOrg org={controllerOf({ identity: identityOf({ role: 'member', admin: false }) })} />)
 
@@ -197,17 +197,17 @@ describe('the organization page', () => {
       const url = String(input)
       const method = init?.method ?? 'GET'
       calls.push({ url, method, body: typeof init?.body === 'string' ? init.body : '' })
-      if (url.startsWith('/v1/rebar/org/members') && method === 'GET') {
+      if (url.startsWith('/v1/rebar/orgs/acme/members') && method === 'GET') {
         return answer({ members: [{ id: 'm2', user: 'bo', email: 'bo@example.com', role: 'member', status: 'active' }] })
       }
-      if (url.startsWith('/v1/rebar/org/invites') && method === 'GET') return answer({ invites: [] })
-      if (url.startsWith('/v1/rebar/org/invites') && method === 'POST') {
+      if (url.startsWith('/v1/rebar/orgs/acme/invites') && method === 'GET') return answer({ invites: [] })
+      if (url.startsWith('/v1/rebar/orgs/acme/invites') && method === 'POST') {
         return answer({ invite: { id: 'i1', email: 'cy@example.com', role: 'admin' } })
       }
-      if (url.startsWith('/v1/rebar/org/members/') && method === 'PATCH') {
+      if (url.startsWith('/v1/rebar/orgs/acme/members') && method === 'POST') {
         return answer({ member: { id: 'm2', user: 'bo', role: 'admin' } })
       }
-      if (url.startsWith('/v1/rebar/org/settings')) return answer({ attention_window: 2048, doc_context_window: 32768 })
+      if (url.startsWith('/v1/rebar/orgs/acme/settings')) return answer({ attention_window: 2048, doc_context_window: 32768 })
       return answer({}, 404)
     })
     render(<PagesOrg org={controllerOf()} />)
@@ -216,41 +216,43 @@ describe('the organization page', () => {
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'admin' } })
     fireEvent.click(screen.getByRole('button', { name: 'Invite' }))
     await waitFor(() => {
-      expect(calls.some(call => call.url === '/v1/rebar/org/invites' && call.method === 'POST'
-        && call.body === JSON.stringify({ email: 'cy@example.com', role: 'admin' }))).toBe(true)
+      expect(calls.some(call => call.url === '/v1/rebar/orgs/acme/invites' && call.method === 'POST'
+        && call.body === JSON.stringify({ action: 'create', email: 'cy@example.com', role: 'admin' }))).toBe(true)
     })
 
     fireEvent.change(await screen.findByLabelText('Role for bo'), { target: { value: 'admin' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save role' }))
     await waitFor(() => {
-      expect(calls.some(call => call.url === '/v1/rebar/org/members/m2' && call.method === 'PATCH'
-        && call.body === JSON.stringify({ role: 'admin' }))).toBe(true)
+      expect(calls.some(call => call.url === '/v1/rebar/orgs/acme/members' && call.method === 'POST'
+        && call.body === JSON.stringify({ action: 'role', user: 'm2', role: 'admin' }))).toBe(true)
     })
   })
 
-  it('asks before removing a member, then deletes them', async () => {
-    const deletes: string[] = []
+  it('asks before removing a member, then removes them', async () => {
+    const removals: string[] = []
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
-      if (url.startsWith('/v1/rebar/org/members/') && method === 'DELETE') {
-        deletes.push(url)
+      if (url === '/v1/rebar/orgs/acme/members' && method === 'POST') {
+        removals.push(String(init?.body))
         return answer({ ok: true })
       }
-      if (url.startsWith('/v1/rebar/org/members') && method === 'GET') {
+      if (url.startsWith('/v1/rebar/orgs/acme/members') && method === 'GET') {
         return answer({ members: [{ id: 'm2', user: 'bo', role: 'member', status: 'active' }] })
       }
-      if (url.startsWith('/v1/rebar/org/invites')) return answer({ invites: [] })
-      if (url.startsWith('/v1/rebar/org/settings')) return answer({ attention_window: 2048, doc_context_window: 32768 })
+      if (url.startsWith('/v1/rebar/orgs/acme/invites')) return answer({ invites: [] })
+      if (url.startsWith('/v1/rebar/orgs/acme/settings')) return answer({ attention_window: 2048, doc_context_window: 32768 })
       return answer({}, 404)
     })
     render(<PagesOrg org={controllerOf()} />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
     // Nothing is deleted until the reader confirms.
-    expect(deletes).toEqual([])
+    expect(removals).toEqual([])
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm remove' }))
-    await waitFor(() => { expect(deletes).toEqual(['/v1/rebar/org/members/m2']) })
+    await waitFor(() => {
+      expect(removals).toEqual([JSON.stringify({ action: 'remove', user: 'm2' })])
+    })
   })
 
   it('names a workspace read failure and offers a retry', async () => {
@@ -263,16 +265,16 @@ describe('the organization page', () => {
 
   it('names a member read failure without hiding the page', async () => {
     route({
-      '/v1/rebar/org/members': answer({ error: { message: 'roster unavailable' } }, 500),
-      '/v1/rebar/org/invites': { invites: [] },
-      '/v1/rebar/org/settings': { attention_window: 2048, doc_context_window: 32768 },
+      '/v1/rebar/orgs/acme/members': answer({ error: { message: 'roster unavailable' } }, 500),
+      '/v1/rebar/orgs/acme/invites': { invites: [] },
+      '/v1/rebar/orgs/acme/settings': { attention_window: 2048, doc_context_window: 32768 },
     })
     // The route helper answers 200 for object routes, so make this one a refusal.
     fetchMock.mockImplementation(async (input) => {
       const url = String(input)
-      if (url.startsWith('/v1/rebar/org/members')) return answer({ error: { message: 'roster unavailable' } }, 500)
-      if (url.startsWith('/v1/rebar/org/invites')) return answer({ invites: [] })
-      if (url.startsWith('/v1/rebar/org/settings')) return answer({ attention_window: 2048, doc_context_window: 32768 })
+      if (url.startsWith('/v1/rebar/orgs/acme/members')) return answer({ error: { message: 'roster unavailable' } }, 500)
+      if (url.startsWith('/v1/rebar/orgs/acme/invites')) return answer({ invites: [] })
+      if (url.startsWith('/v1/rebar/orgs/acme/settings')) return answer({ attention_window: 2048, doc_context_window: 32768 })
       return answer({}, 404)
     })
     render(<PagesOrg org={controllerOf()} />)
@@ -283,9 +285,9 @@ describe('the organization page', () => {
 
   it('draws engine text as text, never as markup', async () => {
     route({
-      '/v1/rebar/org/members': { members: [] },
-      '/v1/rebar/org/invites': { invites: [] },
-      '/v1/rebar/org/settings': { attention_window: 2048, doc_context_window: 32768 },
+      '/v1/rebar/orgs/acme/members': { members: [] },
+      '/v1/rebar/orgs/acme/invites': { invites: [] },
+      '/v1/rebar/orgs/acme/settings': { attention_window: 2048, doc_context_window: 32768 },
     })
     const { container } = render(<PagesOrg org={controllerOf({
       identity: identityOf({
@@ -299,9 +301,9 @@ describe('the organization page', () => {
 
   it('remembers the data scope and disables the shared side with no organization', async () => {
     route({
-      '/v1/rebar/org/members': { members: [] },
-      '/v1/rebar/org/invites': { invites: [] },
-      '/v1/rebar/org/settings': { attention_window: 2048, doc_context_window: 32768 },
+      '/v1/rebar/orgs/acme/members': { members: [] },
+      '/v1/rebar/orgs/acme/invites': { invites: [] },
+      '/v1/rebar/orgs/acme/settings': { attention_window: 2048, doc_context_window: 32768 },
     })
     const { unmount } = render(<PagesOrg org={controllerOf()} />)
     fireEvent.click(await screen.findByRole('radio', { name: 'Organization' }))
@@ -317,9 +319,9 @@ describe('the organization page', () => {
 
   it('reads the operator directory only when asked', async () => {
     route({
-      '/v1/rebar/org/members': { members: [] },
-      '/v1/rebar/org/invites': { invites: [] },
-      '/v1/rebar/org/settings': { attention_window: 2048, doc_context_window: 32768 },
+      '/v1/rebar/orgs/acme/members': { members: [] },
+      '/v1/rebar/orgs/acme/invites': { invites: [] },
+      '/v1/rebar/orgs/acme/settings': { attention_window: 2048, doc_context_window: 32768 },
       '/v1/rebar/users': { users: [{ id: 'u1', name: 'Bo', email: 'bo@example.com', role: 'member' }] },
     })
     render(<PagesOrg org={controllerOf()} />)
@@ -334,17 +336,17 @@ describe('organization settings', () => {
     let posted: string | undefined
     fetchMock.mockImplementation(async (input, init) => {
       const url = String(input)
-      if (url.startsWith('/v1/rebar/org/settings') && init?.method === 'POST') {
+      if (url.startsWith('/v1/rebar/orgs/acme/settings') && init?.method === 'POST') {
         posted = String(init.body)
         return answer({ settings: { attention_window: 128, doc_context_window: 16384, caps: {} } })
       }
-      if (url.startsWith('/v1/rebar/org/settings')) {
+      if (url.startsWith('/v1/rebar/orgs/acme/settings')) {
         return answer({
           settings: { attention_window: 2048, doc_context_window: 32768, caps: { jobs: 4 } },
         })
       }
-      if (url.startsWith('/v1/rebar/org/members')) return answer({ members: [] })
-      if (url.startsWith('/v1/rebar/org/invites')) return answer({ invites: [] })
+      if (url.startsWith('/v1/rebar/orgs/acme/members')) return answer({ members: [] })
+      if (url.startsWith('/v1/rebar/orgs/acme/invites')) return answer({ invites: [] })
       return answer({}, 404)
     })
     render(<PagesOrg org={controllerOf()} />)
@@ -359,13 +361,15 @@ describe('organization settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save organization defaults' }))
 
     await waitFor(() => { expect(posted).toBeDefined() })
-    expect(JSON.parse(posted ?? '{}')).toEqual({ attentionWindow: 128, documentWindow: 16384, caps: { jobs: 4 } })
+    expect(JSON.parse(posted ?? '{}')).toEqual({
+      caps: { jobs: 4, attention_window: 128, doc_context_window: 16384 },
+    })
     expect(await screen.findByText(/Saved\. These defaults apply/)).toBeTruthy()
   })
 
   it('explains a settings endpoint that is not deployed', async () => {
     fetchMock.mockImplementation(async (input) => {
-      if (String(input).startsWith('/v1/rebar/org/settings')) return answer({}, 404)
+      if (String(input).startsWith('/v1/rebar/orgs/acme/settings')) return answer({}, 404)
       return answer({}, 404)
     })
     render(<PagesOrg org={controllerOf()} />)

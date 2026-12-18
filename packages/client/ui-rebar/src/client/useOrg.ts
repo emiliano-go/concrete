@@ -73,10 +73,17 @@ export function useOrgIdentity(): OrgController {
 
   const chooseOrg = useCallback(async (orgId: string | null) => {
     const answer = await selectOrg(orgId)
-    setIdentity(current => current === null ? current : {
-      ...current,
-      org: answer.org,
-      orgMode: answer.orgMode,
+    setIdentity((current) => {
+      if (current === null) return current
+      const chosen = answer.orgId === null
+        ? null
+        : current.orgs.find(row => row.id === answer.orgId) ?? null
+      return {
+        ...current,
+        org: chosen,
+        orgMode: answer.orgMode,
+        orgs: current.orgs.map(row => ({ ...row, mode: row.id === answer.orgId })),
+      }
     })
   }, [])
 
