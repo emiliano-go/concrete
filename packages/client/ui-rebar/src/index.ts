@@ -98,7 +98,9 @@ export function dashboardUser(email: string | undefined, env: NodeJS.ProcessEnv 
   } catch {
     mapped = undefined
   }
-  const candidate = typeof mapped === 'string' ? mapped : address.split('@')[0]
+  const candidate = typeof mapped === 'string'
+    ? mapped
+    : (address.split('@')[0] ?? address)
   return /^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$/.test(candidate) ? candidate : undefined
 }
 
