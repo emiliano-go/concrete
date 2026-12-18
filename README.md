@@ -19,7 +19,7 @@ What the plugin adds, in the composer and in the session:
 The network and the tool package live in separate repositories:
 
 - [emiliano-go/rebar](https://github.com/emiliano-go/rebar): the network, the grammars, the intent decoder, the benchmarks;
-- [emiliano-go/rebar-mcp](https://github.com/emiliano-go/rebar-mcp): the rules layer and the fifteen record tools, with no weights in sight.
+- [emiliano-go/rebar-mcp](https://github.com/emiliano-go/rebar-mcp): the twenty-seven record tools and their MCP server, with no weights in sight.
 
 ### The math model
 

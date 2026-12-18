@@ -8,9 +8,9 @@
 /create-review-sessions-from-github-webhooks/prerequisites:
   en: 6784d85f90231608
   zh: 3e62e9cadfdc2c18
-/create-review-sessions-from-github-webhooks/start-dsh:
-  en: 6c2c8394bfaf5d11
-  zh: a863fa2ad6bc48bb
+/create-review-sessions-from-github-webhooks/start-rebar:
+  en: e2fac680d9db4ba9
+  zh: ca48ea3f9ba04bee
 /create-review-sessions-from-github-webhooks/expose-the-dedicated-endpoint:
   en: f18a2969b3082da9
   zh: 87d3d0e58d25a62f
