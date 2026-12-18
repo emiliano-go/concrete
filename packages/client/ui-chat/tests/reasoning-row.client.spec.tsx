@@ -169,7 +169,54 @@ describe('ReasoningRow', () => {
       text={text} running usePresentation={useDetailedPresentation} t={t} />)
     const root = view.container.querySelector('[data-variant="think"]')!
     expect(root.querySelector('[class*="summaryText"]')?.textContent).toBe(summary)
-    expect(root.hasAttribute('data-preview')).toBe(summary !== '')
+    // A running row always previews: the working dots need the row even when
+    // no summary line has completed yet.
+    expect(root.hasAttribute('data-preview')).toBe(true)
+    expect(root.querySelector('[data-working]')).not.toBeNull()
+  })
+
+  it('drops the working dots and an empty preview when the row settles', () => {
+    const view = render(<ReasoningRow renderSlot={renderSlot} useDisclosure={useDisclosure}
+      text="" running usePresentation={useDetailedPresentation} t={t} />)
+    const root = view.container.querySelector('[data-variant="think"]')!
+    expect(root.querySelector('[data-working]')).not.toBeNull()
+    view.rerender(<ReasoningRow renderSlot={renderSlot} useDisclosure={useDisclosure}
+      text="" running={false} usePresentation={useDetailedPresentation} t={t} />)
+    expect(root.querySelector('[data-working]')).toBeNull()
+    expect(root.hasAttribute('data-preview')).toBe(false)
+  })
+
+  it('shows a waiting Think row until the running step produces prose', () => {
+    const view = render(
+      <AssistantMarkdown renderSlot={renderSlot} useDisclosure={useDisclosure} useGroupAction={useSearchableHidden}
+        usePresentation={useDetailedPresentation} t={t} blocks={[]} streaming loadImage={unusedImageLoader} />,
+    )
+    const waiting = view.container.querySelector('[data-waiting]')
+    expect(waiting).not.toBeNull()
+    expect(waiting?.querySelector('[data-working]')).not.toBeNull()
+    expect(waiting?.textContent).toContain('思考')
+
+    view.rerender(
+      <AssistantMarkdown renderSlot={renderSlot} useDisclosure={useDisclosure} useGroupAction={useSearchableHidden}
+        usePresentation={useDetailedPresentation} t={t}
+        blocks={[{ kind: 'reasoning', text: 'First thought\n' }]} streaming loadImage={unusedImageLoader} />,
+    )
+    expect(view.container.querySelector('[data-waiting]')).toBeNull()
+    expect(view.getByText('First thought')).toBeTruthy()
+  })
+
+  it('adds no waiting row when the step settles or a tool call is running', () => {
+    const view = render(
+      <AssistantMarkdown renderSlot={renderSlot} useDisclosure={useDisclosure} useGroupAction={useSearchableHidden}
+        usePresentation={useDetailedPresentation} t={t} blocks={[]} streaming={false} loadImage={unusedImageLoader} />,
+    )
+    expect(view.container.querySelector('[data-waiting]')).toBeNull()
+    view.rerender(
+      <AssistantMarkdown renderSlot={renderSlot} useDisclosure={useDisclosure} useGroupAction={useSearchableHidden}
+        usePresentation={useDetailedPresentation} t={t} streaming loadImage={unusedImageLoader}
+        blocks={[{ kind: 'tool-call', callId: 'call-1', name: 'read', argsRaw: '{}' }]} />,
+    )
+    expect(view.container.querySelector('[data-waiting]')).toBeNull()
   })
 
   it('retains summaries and expanded Markdown when the work-details mode changes', () => {

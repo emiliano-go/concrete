@@ -46,6 +46,19 @@
   to { background-position: -200% 0; }
 }
 
+/* Working dots breathe on opacity and scale only, so the compositor carries
+   them and no layout moves. */
+@keyframes trace-dot {
+  0%, 72%, 100% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+  36% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 /* The model's own words, set apart from the pipeline they explain. */
 .thinking {
   padding: 8px 12px;
@@ -76,6 +89,47 @@
   flex: 1 1 auto;
   height: 0.5px;
   background: var(--dsw-alias-border-l1);
+}
+
+/* Working state: three dots that keep breathing while a turn is open. They
+   ride beside the trace title and inside the pre-trace indicator, so the same
+   signal means the same thing in both places. */
+.workingDots {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+}
+
+.workingDot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: currentColor;
+  animation: trace-dot 1.15s ease-in-out infinite;
+}
+
+.workingDot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.workingDot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+.working {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  animation: trace-rise 0.32s var(--trace-ease) both;
+}
+
+.workingLabel {
+  letter-spacing: 0.02em;
 }
 
 .nodes {
@@ -285,8 +339,15 @@
   .title,
   .node,
   .line,
-  .node.live .dot {
+  .node.live .dot,
+  .working,
+  .workingDot {
     animation: none;
+  }
+  /* Still marked, just still: the dots keep their shape and the label keeps
+     the state readable without motion. */
+  .workingDot {
+    opacity: 0.6;
   }
   .chip {
     transition: none;

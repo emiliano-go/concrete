@@ -56,6 +56,12 @@
   text-overflow: ellipsis;
 }
 
+/* No summary yet: do not let the empty text column push the working dots to
+   the far edge of the row. */
+.summary[data-empty] {
+  flex: 0 0 auto;
+}
+
 .summary[data-streaming] {
   mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
 }
@@ -74,4 +80,49 @@
   /* Indent under the title, which starts at leading (16 + delta) + gap 6. */
   padding: 4px 0 4px calc(22px + var(--dsh-content-font-delta, 0px));
   min-width: 0;
+}
+
+/* Working dots breathe on opacity and scale only, so the compositor carries
+   them and no layout moves. */
+.workingDots {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+}
+
+.workingDot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsw-alias-label-secondary);
+  animation: reasoning-dot 1.15s ease-in-out infinite;
+}
+
+.workingDot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.workingDot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes reasoning-dot {
+  0%, 72%, 100% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+  36% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workingDot {
+    animation: none;
+    opacity: 0.6;
+  }
 }

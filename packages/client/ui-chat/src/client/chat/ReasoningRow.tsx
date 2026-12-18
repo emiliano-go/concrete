@@ -63,16 +63,19 @@ export const ReasoningRow = memo(function ReasoningRow({
   }, [rawText])
   const summaryText = running ? latestCompletedParagraphFirstLine(text) : firstLine(text)
   const summary = useMemo(() => summaryText.replaceAll('**', ''), [summaryText])
-  const preview = usePresentation(policy => !expanded && summary !== ''
-    && (running || policy.settledReasoningPreview))
+  // A running row always previews: even an unfinished first line (or none at
+  // all) keeps the working dots visible, in every display mode.
+  const preview = usePresentation(policy => !expanded
+    && (running || (summary !== '' && policy.settledReasoningPreview)))
   const collapsedContent = useMemo(() => (
     <>
-      <span className={css.separator} data-shimmer-decoration aria-hidden />
-      <span className={css.summary} data-streaming={running || undefined}>
+      {summary === '' ? undefined : <span className={css.separator} data-shimmer-decoration aria-hidden />}
+      <span className={css.summary} data-streaming={running || undefined} data-empty={summary === '' || undefined}>
         <span className={css.summaryText}>
           <TextShimmer>{summary}</TextShimmer>
         </span>
       </span>
+      {running ? <WorkingDots /> : undefined}
     </>
   ), [running, summary])
   const content = useMemo(() => expanded ? (
@@ -107,6 +110,47 @@ export const ReasoningRow = memo(function ReasoningRow({
       >
         {content}
       </DisclosureRow>
+    </div>
+  )
+})
+
+/** Three breathing dots: the row's turn is still working. */
+function WorkingDots() {
+  return (
+    <span className={css.workingDots} data-working aria-hidden>
+      <span className={css.workingDot} />
+      <span className={css.workingDot} />
+      <span className={css.workingDot} />
+    </span>
+  )
+}
+
+const NOOP = (): void => {}
+
+/**
+ * The Think row before any reasoning text exists: the same header shape and
+ * shimmer, with the working dots where a summary would be. It is not
+ * expandable because there is nothing to disclose yet, and it disappears when
+ * the first reasoning block arrives.
+ * @param props.t - conversation locale seat for the title and running status.
+ * @returns the waiting reasoning row.
+ */
+export const ThinkingRow = memo(function ThinkingRow({ t }: { t: ChatViewSlotProps['t'] }) {
+  return (
+    <div className={css.root} data-variant="think" data-state="running" data-waiting>
+      <span className={a11yCss.visuallyHidden}>{t('row.running')}</span>
+      <DisclosureRow
+        rowClassName={css.row}
+        leadingClassName={css.leading}
+        titleClassName={css.title}
+        icon={THINK_ICON}
+        title={t('message.think')}
+        running
+        open={false}
+        expandable={false}
+        onToggle={NOOP}
+        collapsedContent={<WorkingDots />}
+      />
     </div>
   )
 })

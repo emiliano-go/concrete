@@ -7,7 +7,7 @@ import type { MarkdownFileMentions, MarkdownPathImages } from '@deepseek-ai/dsh-
 import type { ChatNodeOwnerProps, ChatViewSlotProps, UseDisclosure, UsePresentation, UseGroupAction } from '../contract/slots.ts'
 import type { AssistantBlock } from '../contract/snapshot.ts'
 import { markdownLabels } from '../markdown-labels.ts'
-import { ReasoningRow } from './ReasoningRow.tsx'
+import { ReasoningRow, ThinkingRow } from './ReasoningRow.tsx'
 import css from './AssistantMarkdown.module.css'
 
 /**
@@ -146,10 +146,19 @@ export const AssistantMarkdown = memo(function AssistantMarkdown({
         )
     }
   }
+  // A running step that has produced no prose yet (no reasoning, no text, no
+  // tool row of its own) still shows a Think row: the owner sees the assistant
+  // working instead of an empty shell. Once any block is visible the real row
+  // takes over, and a settled step adds nothing.
+  const waiting = streaming
+    && rendered.length === 0
+    && !blocks.some(block => block.kind === 'tool-call')
+    && (groupPart === undefined || groupPart === 'reasoning')
   return (
     <div className={css.root} data-streaming={streaming || undefined}>
       <div className={css.body}>
         {rendered}
+        {waiting ? <ThinkingRow t={t} /> : undefined}
         {interrupted && (groupPart === undefined || groupPart === 'response'
           || !blocks.some(block => block.kind !== 'reasoning' && block.kind !== 'tool-call'))
           && <span className={css.stopped}>{t('message.stopped')}</span>}

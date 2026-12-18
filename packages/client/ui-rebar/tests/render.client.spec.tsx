@@ -32,12 +32,12 @@ const reasoning = [
   FENCE,
 ].join('\n')
 
-function body(rawText: string, text: string): HTMLElement {
+function body(rawText: string, text: string, running = false): HTMLElement {
   const { container } = render(
     <RebarTraceBody {...({
       rawText,
       text,
-      running: false,
+      running,
       renderFactorySlot: factory,
       inputActions: undefined,
       useInput,
@@ -127,6 +127,46 @@ describe('RebarTraceBody', () => {
     expect(container.textContent).toContain('doorman')
     expect(container.textContent).toContain('plan_repair')
     expect(container.textContent).toContain('condition_unknown')
+  })
+
+  it('breathes a working indicator while a running turn has no readable trace yet', () => {
+    const partial = 'How I decided your last message:'
+    const container = body(partial, partial, true)
+    expect(container.querySelector('[data-rebar-trace]')).toBeNull()
+    const working = container.querySelector('[data-rebar-working]')
+    expect(working).not.toBeNull()
+    expect(working?.textContent).toContain('Thinking')
+    expect(working?.querySelectorAll('[data-rebar-dot]').length).toBe(3)
+  })
+
+  it('keeps the partial reasoning above the working indicator', () => {
+    const partial = 'How I decided your last message:\n\n1. you said: "hi"'
+    const container = body(partial, partial, true)
+    expect(container.querySelector('[data-rebar-thinking]')?.textContent).toContain('you said')
+    expect(container.querySelector('[data-rebar-working]')).not.toBeNull()
+  })
+
+  it('shows the working indicator even before any reasoning text arrives', () => {
+    const container = body('', '', true)
+    expect(container.querySelector('[data-rebar-thinking]')).toBeNull()
+    expect(container.querySelector('[data-rebar-working]')).not.toBeNull()
+  })
+
+  it('marks the trace and its last step live while the turn runs', () => {
+    const container = body(reasoning, reasoning, true)
+    const flow = container.querySelector('[data-rebar-trace]')
+    expect(flow?.getAttribute('data-running')).toBe('true')
+    expect(flow?.querySelectorAll('[data-rebar-dot]').length).toBe(3)
+    expect(container.querySelector('[data-live]')).not.toBeNull()
+  })
+
+  it('settles: no working indicator or live state once the turn ends', () => {
+    const container = body(reasoning, reasoning)
+    expect(container.querySelector('[data-rebar-working]')).toBeNull()
+    const flow = container.querySelector('[data-rebar-trace]')
+    expect(flow?.hasAttribute('data-running')).toBe(false)
+    expect(flow?.querySelector('[data-rebar-dot]')).toBeNull()
+    expect(container.querySelector('[data-live]')).toBeNull()
   })
 })
 

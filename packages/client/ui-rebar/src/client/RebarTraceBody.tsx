@@ -67,8 +67,23 @@ export const RebarTraceBody = memo(function RebarTraceBody({
     [renderFactorySlot],
   )
   if (trace === undefined) {
-    // Not REBAR reasoning: keep the official thinking Markdown body.
-    return renderMarkdown(text, running)
+    // Not a readable trace (yet). When the turn has settled, keep the
+    // official thinking Markdown body untouched.
+    if (!running) return renderMarkdown(text, running)
+    // While a turn runs, the payload is still partial: the ```rebar-trace
+    // fence only closes at the end, so the flowchart cannot exist yet. Show
+    // the readable text so far plus a working indicator, so the reasoning
+    // row is alive instead of a static (or empty) block.
+    return (
+      <div className={css.flow} data-rebar-waiting>
+        {text.trim() === '' ? undefined : (
+          <div className={css.thinking} data-rebar-thinking>
+            {renderMarkdown(text, running)}
+          </div>
+        )}
+        <WorkingIndicator />
+      </div>
+    )
   }
   return (
     <RebarTraceFlow
@@ -88,13 +103,16 @@ function RebarTraceFlow({ trace, thinking, running, draft, renderMarkdown, input
 }) {
   const events = trace.events
   return (
-    <div className={css.flow} data-rebar-trace>
+    <div className={css.flow} data-rebar-trace data-running={running || undefined}>
       {thinking === '' ? undefined : (
         <div className={css.thinking} data-rebar-thinking>
           {renderMarkdown(thinking, running)}
         </div>
       )}
-      <div className={css.title}>Decision trace</div>
+      <div className={css.title}>
+        Decision trace
+        {running ? <WorkingDots /> : undefined}
+      </div>
       <ol className={css.nodes}>
         {events.map((event, index) => (
           <FlowNode
@@ -132,6 +150,7 @@ function FlowNode({ event, index, last, live, renderMarkdown }: {
   return (
     <li
       className={`${css.node} ${last ? css.last : ''} ${live ? css.live : ''}`}
+      data-live={live || undefined}
       style={{ '--trace-delay': index } as CSSProperties}
     >
       <div className={css.rail}>
@@ -155,6 +174,27 @@ function FlowNode({ event, index, last, live, renderMarkdown }: {
         )}
       </div>
     </li>
+  )
+}
+
+/** Three breathing dots: the working state shared by the waiting body and the live trace. */
+function WorkingDots() {
+  return (
+    <span className={css.workingDots} aria-hidden>
+      <span className={css.workingDot} data-rebar-dot />
+      <span className={css.workingDot} data-rebar-dot />
+      <span className={css.workingDot} data-rebar-dot />
+    </span>
+  )
+}
+
+/** Shown while a turn runs before its trace is readable: the reasoning may be partial or absent. */
+function WorkingIndicator() {
+  return (
+    <div className={css.working} data-rebar-working>
+      <span className={css.workingLabel}>Thinking</span>
+      <WorkingDots />
+    </div>
   )
 }
 
