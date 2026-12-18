@@ -63,7 +63,7 @@ The Organization page and the workspace switcher call the paths below through th
 
 Every path is configurable at runtime: a deployment may set `window.__REBAR_ORG_API__` before the bundle boots, and an embedding or test may call `configureOrgApi`. The defaults are exported as `DEFAULT_ORG_ENDPOINTS`.
 
-Which workspace a read or turn belongs to is per request, not server state: the dashboard stores the selected organisation under `dsh.rebar.org` and the organisation-mode switch under `dsh.rebar.scope`, and when the shared side is selected it sends `X-Rebar-Org: <org>` on records, memory and capabilities reads (chat turns accept the same header or an `org` field in the body). Choosing a workspace or flipping the mode therefore changes only what this browser asks for next; the engine checks membership and refuses a non-member with `403`.
+Which workspace a read or turn belongs to is per request, not server state: the dashboard stores the selected organisation under `dsh.rebar.org` and the organisation-mode switch under `dsh.rebar.scope`, and when the shared side is selected it sends `X-Rebar-Org: <org>` on records, memory and capabilities reads (chat turns accept the same header or an `org` field in the body, but not both with different values: that is a `400`, because choosing one silently would run the turn somewhere the caller did not mean). Choosing a workspace or flipping the mode therefore changes only what this browser asks for next; the engine checks membership and refuses a non-member with `403`.
 
 The shipped row in `packages/bundle/web-app/cordis.patch.yml` is the whole mount:
 

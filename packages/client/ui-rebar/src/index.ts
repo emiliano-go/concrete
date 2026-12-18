@@ -101,6 +101,11 @@ export function dashboardUser(email: string | undefined, env: NodeJS.ProcessEnv 
   const candidate = typeof mapped === 'string'
     ? mapped
     : (address.split('@')[0] ?? address)
+  // `org-<id>` is an organisation's shared workspace, never a person: an
+  // address whose local part looked like one must not become an identity
+  // that reads the organisation without being a member. The engine applies
+  // the same reservation to every asserted user name.
+  if (candidate.startsWith('org-')) return undefined
   return /^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$/.test(candidate) ? candidate : undefined
 }
 

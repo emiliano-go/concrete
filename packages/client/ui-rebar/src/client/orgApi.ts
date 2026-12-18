@@ -32,7 +32,7 @@ import {
 } from './modelSettings.ts'
 
 /** A person's power inside one organisation, as the engine reports it. */
-export type OrgRole = 'admin' | 'member'
+export type OrgRole = 'admin' | 'member' | 'viewer'
 
 /** One organisation the signed-in person can see. */
 export interface OrgSummary {
@@ -305,10 +305,16 @@ function firstWindow(...values: unknown[]): number | undefined {
   return undefined
 }
 
-/** A role from an answer: only an explicit operator word is admin. */
+/** A role from an answer: the engine's words, mapped onto the UI's three. */
 function roleOf(value: unknown): OrgRole {
   const text = textOf(value).toLowerCase()
-  return text === 'admin' || text === 'owner' || text === 'operator' ? 'admin' : 'member'
+  // owner and platform_admin are administratively the strongest roles; a
+  // viewer is the one role that may read but not spend a turn, so it must not
+  // be shown as an ordinary member.
+  if (text === 'admin' || text === 'owner' || text === 'operator'
+    || text === 'platform_admin') return 'admin'
+  if (text === 'viewer') return 'viewer'
+  return 'member'
 }
 
 /** A boolean from an answer, accepting the engine's 1/0 and words. */
@@ -696,14 +702,21 @@ function inviteOf(value: unknown): OrgInvite | null {
   if (id === '' && email === '') return null
   const revoked = record.revoked === true
   const accepted = Array.isArray(record.accepted_by) && record.accepted_by.length > 0
+  const expiresAt = firstText(record.expiresAt, record.expires_at, record.expires)
+  const expiresMs = expiresAt === '' ? Number.NaN : Date.parse(expiresAt)
+  const expired = Number.isFinite(expiresMs) && expiresMs < Date.now()
+  const maxUses = countOf(record.max_uses ?? record.maxUses)
+  const exhausted = maxUses > 0 && countOf(record.uses) >= maxUses
   return {
     id,
     email,
     role: roleOf(record.role),
     status: firstText(record.status, record.state)
-      || (revoked ? 'revoked' : accepted ? 'accepted' : 'pending'),
+      || (revoked ? 'revoked'
+        : expired ? 'expired'
+          : accepted || exhausted ? 'accepted' : 'pending'),
     createdAt: firstText(record.createdAt, record.created_at, record.created),
-    expiresAt: firstText(record.expiresAt, record.expires_at, record.expires),
+    expiresAt,
     code: firstText(record.code),
   }
 }

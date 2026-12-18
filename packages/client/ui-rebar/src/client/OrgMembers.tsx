@@ -164,11 +164,13 @@ export function OrgMembers({ orgId, canManage, currentUser }: {
                         value={role}
                         disabled={busyId !== ''}
                         onChange={(event) => {
-                          const next = event.target.value === 'admin' ? 'admin' : 'member'
+                          const raw = event.target.value
+                          const next = raw === 'admin' || raw === 'viewer' ? raw : 'member'
                           setDraftRoles(current => ({ ...current, [member.id]: next }))
                         }}
                       >
                         <option value="member">member</option>
+                        <option value="viewer">viewer</option>
                         <option value="admin">admin</option>
                       </select>
                       <button
@@ -247,9 +249,13 @@ export function OrgMembers({ orgId, canManage, currentUser }: {
               className={css.select}
               value={inviteRole}
               disabled={busyId !== ''}
-              onChange={(event) => { setInviteRole(event.target.value === 'admin' ? 'admin' : 'member') }}
+              onChange={(event) => {
+                const raw = event.target.value
+                setInviteRole(raw === 'admin' || raw === 'viewer' ? raw : 'member')
+              }}
             >
               <option value="member">member</option>
+              <option value="viewer">viewer</option>
               <option value="admin">admin</option>
             </select>
             <button type="submit" className={css.primary} disabled={busyId !== '' || email.trim() === ''}>

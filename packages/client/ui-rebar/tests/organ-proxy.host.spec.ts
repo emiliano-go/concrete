@@ -314,6 +314,32 @@ describe('the organ proxy', () => {
     }
   })
 
+  it('refuses an Access identity that would name an org workspace', async () => {
+    const seen: Seen[] = []
+    const upstream = await engine((request, res) => {
+      seen.push(request)
+      res.writeHead(200)
+      res.end('{}')
+    })
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    vi.stubEnv(PROXY_TOKEN_ENV, 'proxy-secret')
+    const { ctx, origin } = await dashboard()
+    try {
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/records`, {
+        headers: { [CF_ACCESS_EMAIL_HEADER]: 'org-acme@example.com' },
+      })
+      expect(response.status).toBe(401)
+      expect(seen).toEqual([])
+      // The mapping a deployment writes is held to the same rule.
+      expect(dashboardUser('ana@example.com', {
+        REBAR_ORGAN_USER_MAP: '{"ana@example.com":"org-acme"}',
+      })).toBeUndefined()
+      expect(dashboardUser('org-acme@example.com')).toBeUndefined()
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('refuses a cross-origin state change and keeps same-origin ones working', async () => {
     const seen: Seen[] = []
     const upstream = await engine((request, res) => {

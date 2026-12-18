@@ -257,15 +257,42 @@ describe('membership', () => {
   })
 
   it('lists and revokes invitations on the organisation path', async () => {
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString()
     fetchMock.mockResolvedValue(answer({
-      invites: [{ id: 'i1', email: 'bo@example.com', role: 'member', expires: '2026-12-25T00:00:00Z', revoked: false }],
+      invites: [{ id: 'i1', email: 'bo@example.com', role: 'member', expires: tomorrow, revoked: false }],
     }))
     const invites = await listInvites('acme')
-    expect(invites[0]).toMatchObject({ id: 'i1', status: 'pending', expiresAt: '2026-12-25T00:00:00Z' })
+    expect(invites[0]).toMatchObject({ id: 'i1', status: 'pending', expiresAt: tomorrow })
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/v1/rebar/orgs/acme/invites')
     fetchMock.mockResolvedValue(answer({ ok: true, revoked: 'i1' }))
     await revokeInvite('acme', 'i1')
     expect(fetchMock.mock.calls[1]?.[1]?.body).toBe(JSON.stringify({ action: 'revoke', id: 'i1' }))
+  })
+
+  it('derives an invitation status from expiry and remaining uses', async () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString()
+    const past = new Date(Date.now() - 86_400_000).toISOString()
+    fetchMock.mockResolvedValue(answer({
+      invites: [
+        { id: 'expired', expires: past },
+        { id: 'used', expires: future, max_uses: 1, uses: 1 },
+        { id: 'live', expires: future, max_uses: 2, uses: 1 },
+        { id: 'revoked', expires: future, revoked: true },
+      ],
+    }))
+    const rows = await listInvites('acme')
+    expect(rows.map(row => row.status)).toEqual([
+      'expired', 'accepted', 'pending', 'revoked',
+    ])
+  })
+
+  it('keeps the viewer role distinct from a member', async () => {
+    fetchMock.mockResolvedValue(answer({
+      members: [{ user: 'vic', role: 'viewer' }],
+    }))
+    expect(await listMembers('acme')).toMatchObject([{ user: 'vic', role: 'viewer' }])
+    fetchMock.mockResolvedValue(answer({ member: 'vic', role: 'viewer' }))
+    expect(await changeMemberRole('acme', 'vic', 'viewer')).toMatchObject({ user: 'vic', role: 'viewer' })
   })
 
   it('accepts an invitation code and names the organisation it joined', async () => {
