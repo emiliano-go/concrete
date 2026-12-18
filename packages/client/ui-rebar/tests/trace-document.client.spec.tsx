@@ -133,6 +133,20 @@ describe('trace document', () => {
     expect(link?.getAttribute('rel')).toBe('noreferrer noopener')
   })
 
+  it('never links an untrusted evidence or cite destination', () => {
+    const ui = [{ kind: 'cite', label: 'evil cite', path: 'javascript:alert(1)' }]
+    const container = body(raw({
+      ...DOCUMENT,
+      evidence: [{ kind: 'web', label: 'evil evidence', ref: 'javascript:alert(2)' }],
+    }, EVENTS, ui))
+    const evidence = container.querySelector('[data-rebar-section="evidence"]')
+    expect(evidence?.textContent).toContain('evil evidence')
+    expect(evidence?.querySelector('a')).toBeNull()
+    expect(container.querySelector('a[href^="javascript:"]')).toBeNull()
+    expect(container.querySelector('[title="javascript:alert(1)"]')?.textContent)
+      .toBe('evil cite')
+  })
+
   it('states what was verified, and that a gated action did not run', () => {
     const container = body(raw(DOCUMENT))
     const verification = container.querySelector('[data-rebar-verification]')
