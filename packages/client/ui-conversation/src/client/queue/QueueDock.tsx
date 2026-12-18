@@ -17,6 +17,12 @@ import { NS } from '../locales.ts'
 import css from './QueueDock.module.css'
 
 const EMPTY_QUEUE = [] as const
+
+/** Whether one queued occurrence is a gate answer the UI sent on the person's behalf. */
+function isGateAnswer(source: InboxState['next-turn'][number]['source']): boolean {
+  return source.kind === 'user' && 'gateAnswer' in source && source.gateAnswer === true
+}
+
 const QUEUE_TEXT_FACTS: Readonly<Partial<UserTextFacts>> = {
   collapseWhitespace: true,
   trimWhitespace: true,
@@ -120,7 +126,7 @@ export function QueueDock({ useSession, useProjection, updateQueue, notify, load
   const inbox = useProjection('inbox') as unknown as InboxState | undefined
   const pendingSubmissions = useSession(s => s.pendingSubmissions)
   const queue = useMemo(() => {
-    const rows = inbox?.['next-turn'] ?? EMPTY_QUEUE
+    const rows = (inbox?.['next-turn'] ?? EMPTY_QUEUE).filter(({ source }) => !isGateAnswer(source))
     const inChat = new Set(pendingSubmissions.filter(item => item.placement === 'transcript').map(item => item.requestId))
     return inChat.size === 0 ? rows : rows.filter(({ source }) => (
       source.kind !== 'user' || !('rpcId' in source) || !inChat.has(source.rpcId)

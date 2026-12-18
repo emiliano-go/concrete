@@ -184,6 +184,8 @@ interface BrowserPromptSource {
   readonly clientTimeZone?: string
   /** Caller that submitted this follow-up, written only when it is not the owner; absent means the owner. */
   readonly principal?: Principal
+  /** Set when the gate UI sent this follow-up on the person's behalf. */
+  readonly gateAnswer?: true
 }
 
 /** Host configuration for continuable subagent capacity. */
@@ -507,6 +509,7 @@ export class SubagentRuntime extends TypertRemoteService {
       rpcId: request.requestId,
       ...(canonicalTimeZone === undefined ? {} : { clientTimeZone: canonicalTimeZone }),
       ...(principal === undefined ? {} : { principal }),
+      ...(request.gateAnswer === true ? { gateAnswer: true } : {}),
     }
     try {
       // Admission precedes delivery: image parts become durable references

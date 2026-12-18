@@ -185,7 +185,9 @@ export function ChatView({
   }, [fileOpenError, requestOpenFile])
 
   const inboxSteering = useMemo(
-    () => inbox?.['next-step'].filter(message => message.source.kind === 'user') ?? [],
+    () => inbox?.['next-step'].filter(message => (
+      message.source.kind === 'user' && !('gateAnswer' in message.source && message.source.gateAnswer === true)
+    )) ?? [],
     [inbox],
   )
   const pendingSubmissions = useSession(s => s.pendingSubmissions)

@@ -978,6 +978,28 @@ describe('sendSession submission echo', () => {
     await b.runtime.dispose()
   })
 
+  it('withdraws the echo and marks a gate answer on the prompt', async () => {
+    const b = await bench()
+    const session = b.runtime.sessions.binding('s1')!.session
+    const begin = session.beginSubmission.bind(session)
+    const hide = vi.fn()
+    vi.spyOn(session, 'beginSubmission').mockImplementation((input) => {
+      const begun = begin(input)
+      return { ...begun, hide: () => { hide(); begun.hide() } }
+    })
+    const prompt = vi.spyOn(session, 'prompt')
+    await expect(b.root.sendSession(session, 'confirm', [], 'queue', undefined, undefined, {
+      timestamp: Date.now(), mode: 'queue', gateAnswer: true,
+    })).resolves.toEqual({ kind: 'success' })
+    expect(hide).toHaveBeenCalledOnce()
+    expect(prompt).toHaveBeenCalledExactlyOnceWith(
+      [{ type: 'text', text: 'confirm' }], 'queue', undefined, expect.any(String), true,
+    )
+    // The echo never reaches Chat, and it is not re-admitted when the Host accepts.
+    expect(session.getSnapshot().pendingSubmissions).toEqual([])
+    await b.runtime.dispose()
+  })
+
   it('withdraws the echo and reports the identity of a hidden submission', async () => {
     const b = await bench()
     const session = b.runtime.sessions.binding('s1')!.session

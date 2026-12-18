@@ -234,7 +234,7 @@ export class ConversationController extends Service implements IConversation {
    * @param mode - queue or steer delivery selected by composer policy.
    * @param signal - optional cancellation for the complete Host admission.
    * @param accept - called inside the Session's acceptance, before the echo renders, so the composer settles with it.
-   * @param occurrence - the original submission intent; a hidden one withdraws its echo and reports its identity.
+   * @param occurrence - the original submission intent; a gate answer withdraws its echo and marks its durable source.
    * @returns the Host admission outcome; local attachment preparation failures reject.
    */
   async sendSession(
@@ -302,10 +302,8 @@ export class ConversationController extends Service implements IConversation {
         else ownership.retiredUnobserved = true
       },
     })
-    if (occurrence?.hidden !== undefined) {
-      submission.hide()
-      occurrence.hidden(submission.requestId)
-    }
+    if (occurrence?.gateAnswer === true || occurrence?.hidden !== undefined) submission.hide()
+    if (occurrence?.hidden !== undefined) occurrence.hidden(submission.requestId)
     let content: Parameters<SessionFace['prompt']>[0]
     try {
       await nextPaint()
@@ -317,7 +315,10 @@ export class ConversationController extends Service implements IConversation {
     }
     // An Inbox row can show the acceptance before the receipt; a receipt that fails afterwards changes
     // nothing here because the Host already holds the message.
-    const result = await Promise.race([session.prompt(content, mode, signal, submission.requestId), acceptance.promise])
+    const prompt = occurrence?.gateAnswer === true
+      ? session.prompt(content, mode, signal, submission.requestId, true)
+      : session.prompt(content, mode, signal, submission.requestId)
+    const result = await Promise.race([prompt, acceptance.promise])
     if (result !== undefined && !result.ok) return { kind: 'error' }
     ownership.accepted = true
     // An accepted prompt whose echo already retired unobserved, as when its queue entry was removed.

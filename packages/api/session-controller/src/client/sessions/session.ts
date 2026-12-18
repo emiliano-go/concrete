@@ -282,6 +282,7 @@ export class Session implements SessionFace {
     mode: 'queue' | 'steer',
     signal?: AbortSignal,
     requestId?: SessionRequestId,
+    gateAnswer?: true,
   ): Promise<RemoteResult<{ accepted: true }>> {
     this.promptError = null
     this.lastAgentError = null
@@ -297,6 +298,7 @@ export class Session implements SessionFace {
         mode,
         content,
         clientTimeZone,
+        ...gateAnswer === undefined ? {} : { gateAnswer },
       }, signal)
     } else if (content.some(part => part.type === 'file')) {
       result = {
@@ -317,6 +319,7 @@ export class Session implements SessionFace {
         delivery: mode,
         content: routedContent,
         clientTimeZone: resolvedClientTimeZone(),
+        ...gateAnswer === undefined ? {} : { gateAnswer },
       }, signal)
       result = routed.ok ? { ok: true, value: { accepted: true } } : routed
     }

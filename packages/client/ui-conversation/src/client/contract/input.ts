@@ -312,6 +312,12 @@ export interface InputActions {
 /** Optional behavior of one composer submission. */
 export interface SubmitOptions {
   /**
+   * The gate UI sent the message on the person's behalf. The local echo is
+   * withdrawn, and the durable source carries the marker so Chat and queue
+   * rows stay hidden.
+   */
+  readonly gateAnswer?: true
+  /**
    * Keep the sent message out of Chat and report its Host request identity.
    * @param requestId - the identity the durable user message records as `source.rpcId`.
    */

@@ -384,13 +384,17 @@ export class InputHub implements SessionInputResolver {
    * genuine failure surfaces as one composer notice. Repeated triggers
    * (e.g. two rapid empty-draft chords) rely on that `session/queue-item-not-found`
    * convergence: the snapshot may still list a row the host already steered,
-   * and the duplicate Steer is a silent no-op.
+   * and the duplicate Steer is a silent no-op. A gate answer the UI sent is
+   * skipped: the dock hides it, so steering it would act on something the
+   * person cannot see, and it stays queued to answer its Turn normally.
    * @param session - the addressed host session.
    * @param shell - the resident shell (notice outlet).
    */
   private async steerQueue(session: SessionFace, shell: SessionInputShell): Promise<void> {
     const inbox = session.projections.faceOf('inbox').getSnapshot() as InboxState | undefined
-    const queued = inbox?.['next-turn'] ?? []
+    const queued = (inbox?.['next-turn'] ?? []).filter(({ source }) => (
+      source.kind !== 'user' || !('gateAnswer' in source) || source.gateAnswer !== true
+    ))
     if (queued.length === 0) return
     for (const item of queued) {
       const result = await session.updateQueue(item.id, { kind: 'steer' })

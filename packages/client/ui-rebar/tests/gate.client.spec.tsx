@@ -96,7 +96,7 @@ describe('the gate chip', () => {
     expect(actions.setDraft).toHaveBeenCalledWith('confirm')
     await Promise.resolve()
     expect(actions.submit).toHaveBeenCalledOnce()
-    expect(actions.submit).toHaveBeenCalledWith({ hidden: expect.any(Function) })
+    expect(actions.submit).toHaveBeenCalledWith({ gateAnswer: true, hidden: expect.any(Function) })
     // The spent gate is gone, so it cannot answer a second time.
     expect(within(container).queryByRole('button')).toBeNull()
   })

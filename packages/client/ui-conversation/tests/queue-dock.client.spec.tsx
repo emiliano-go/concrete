@@ -202,6 +202,18 @@ describe('QueueDock', () => {
     expect(container.innerHTML).toBe('')
   })
 
+  it('keeps a gate answer occurrence out of the dock while keeping ordinary rows', () => {
+    const gate: UserMessage = {
+      ...row('gate-row', 'confirm'),
+      source: { kind: 'user', rpcId: 'gate-rpc' as never, gateAnswer: true },
+    }
+    const snap = snapshotWith([gate, row('typed-row', 'hello')])
+    const source = liveSession(snap)
+    const view = render(<QueueDock {...kitFor(snap)} useSession={source.useSession} useProjection={source.useProjection} />)
+    expect(view.queryByText('confirm')).toBeNull()
+    expect(view.getByText('hello')).toBeTruthy()
+  })
+
   it('renders a queued local echo in the dock and hands off by rpcId', () => {
     const pending = {
       ...snapshotWith([]),

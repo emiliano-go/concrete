@@ -2436,6 +2436,28 @@ describe('ChatView', () => {
     expect(flow()).toEqual(['s1', 's2', 'next', 'title', 'status'])
   })
 
+  it('keeps a gate answer out of the pending steering rows', () => {
+    const inbox: InboxState = {
+      'next-turn': [],
+      'next-step': [
+        {
+          id: 'gate' as never, role: 'user',
+          source: { kind: 'user', rpcId: 'gate-rpc' as never, gateAnswer: true },
+          content: [{ type: 'text', text: 'confirm' }],
+        },
+        {
+          id: 'steer' as never, role: 'user',
+          source: { kind: 'user', rpcId: 'steer-rpc' as never },
+          content: [{ type: 'text', text: 'keep going' }],
+        },
+      ],
+    }
+    const h = makeHarness({}, { running: true, testInbox: inbox })
+    const view = render(<h.ChatView {...h.props} />)
+    expect(view.queryByText('confirm')).toBeNull()
+    expect(view.getByText('keep going')).not.toBeNull()
+  })
+
   it('keeps the rest of a stopped Turn\'s claim as echoes after the empty control as its rows become durable', () => {
     const local = (requestId: string, placement: 'steering' | 'transcript', text: string) => ({
       requestId: requestId as never, placement, time: 1_000, text, attachments: [],

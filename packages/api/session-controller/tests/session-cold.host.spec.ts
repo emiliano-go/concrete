@@ -767,7 +767,7 @@ describe('subagent ownership fence', () => {
     expect(followup).toHaveBeenCalledOnce()
   })
 
-  it('canonicalizes a supplied browser zone on the exact prompt and rejects invalid names', async () => {
+  it('records exact prompt source metadata and rejects invalid browser zones', async () => {
     const ctx = new Context()
     await ctx.plugin(SessionStore)
     await ctx.plugin(PersistedSessionDataService)
@@ -824,6 +824,17 @@ describe('subagent ownership fence', () => {
       source: { kind: 'user', rpcId: unzonedRequest.requestId },
     }))
 
+    const gateRequest = promptRequest({
+      sessionId: agent.id,
+      mode: 'queue' as const,
+      content: [{ type: 'text' as const, text: 'confirm' }],
+      gateAnswer: true,
+    })
+    await expect(remote.prompt(gateRequest)).resolves.toMatchObject({ ok: true })
+    expect(followup).toHaveBeenNthCalledWith(4, expect.objectContaining({
+      source: { kind: 'user', rpcId: gateRequest.requestId, gateAnswer: true },
+    }))
+
     for (const clientTimeZone of ['', ' UTC', 'CST', 'Not/A_Real_Zone']) {
       const invalid = await remote.prompt(promptRequest({
         sessionId: agent.id,
@@ -840,7 +851,7 @@ describe('subagent ownership fence', () => {
         },
       })
     }
-    expect(followup).toHaveBeenCalledTimes(3)
+    expect(followup).toHaveBeenCalledTimes(4)
   })
 })
 

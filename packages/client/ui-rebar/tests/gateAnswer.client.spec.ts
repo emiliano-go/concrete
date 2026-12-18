@@ -2,15 +2,18 @@
 
 /**
  * A gate answer is a real user message the person did not type. These tests
- * pin the claim: only the messages whose Host request identity this page
- * marked are taken from Chat, and the taken row stays hidden while keeping the
- * exchange position an ordinary user message would have opened.
+ * pin the claim: only messages recorded as gate answers are taken from Chat,
+ * and the taken row stays hidden while keeping the exchange position an
+ * ordinary user message would have opened. The Host-recorded marker is the
+ * durable record; a request identity this browser sent is the fallback for
+ * rows written before the marker existed. A person's own message saying the
+ * same text stays visible.
  */
 import { describe, expect, it } from 'vitest'
-import { gateAnswerDefinition, markGateAnswer } from '../src/client/gateAnswer.ts'
+import { gateAnswerDefinition, gateAnswerIn, markGateAnswer } from '../src/client/gateAnswer.ts'
 
-/** One durable user message carrying the request identity the host recorded. */
-function message(rpcId: string, source: unknown = { kind: 'user', rpcId }) {
+/** One durable user message carrying the source the host recorded. */
+function message(source: unknown) {
   return {
     type: 'user/message',
     seq: 7,
@@ -24,6 +27,9 @@ function message(rpcId: string, source: unknown = { kind: 'user', rpcId }) {
   } as never
 }
 
+/** The source of a gate answer: an ordinary user prompt with the gate marker. */
+const gateSource = { kind: 'user', rpcId: 'gate-answer', gateAnswer: true }
+
 /** The location of a message in the first step of a Turn. */
 const firstStep = {
   kind: 'step',
@@ -32,8 +38,8 @@ const firstStep = {
 } as never
 
 /** A complete assembly context for one marked answer. */
-function context(rpcId: string, location: unknown): never {
-  const event = message(rpcId)
+function context(source: unknown, location: unknown): never {
+  const event = message(source)
   const match = gateAnswerDefinition.match(event)
   if (match === null) throw new Error('expected the marked answer to match')
   const start = { event, role: 'start' as const, location }
@@ -54,27 +60,46 @@ function context(rpcId: string, location: unknown): never {
 }
 
 describe('the gate answer definition', () => {
-  it('leaves an unmarked user message to the ordinary Chat row', () => {
-    expect(gateAnswerDefinition.match(message('typed-by-hand'))).toBeNull()
+  it('leaves a person message with the same text to the ordinary Chat row', () => {
+    expect(gateAnswerDefinition.match(message({ kind: 'user', rpcId: 'typed-by-hand' }))).toBeNull()
+  })
+
+  it('leaves an old-session message without the marker visible', () => {
+    // Sessions written before the marker existed carry no metadata; they must
+    // read as ordinary messages rather than being guessed at by their text.
+    expect(gateAnswerDefinition.match(message({ kind: 'user', rpcId: 'legacy' }))).toBeNull()
   })
 
   it('claims only the marked answer, exclusively, on Chat', () => {
-    markGateAnswer('gate-answer-1')
-    expect(gateAnswerDefinition.match(message('gate-answer-1'))).toEqual({
+    expect(gateAnswerDefinition.match(message(gateSource))).toEqual({
       id: 'm-1',
       role: 'start',
       exclusive: true,
     })
   })
 
-  it('ignores a marked identity carried by a non-user source', () => {
-    markGateAnswer('gate-answer-2')
-    expect(gateAnswerDefinition.match(message('gate-answer-2', { kind: 'schedule', rpcId: 'gate-answer-2' }))).toBeNull()
+  it('claims a pre-marker answer this browser remembered', () => {
+    markGateAnswer('legacy-rpc')
+    expect(gateAnswerDefinition.match(message({ kind: 'user', rpcId: 'legacy-rpc' }))).toEqual({
+      id: 'm-1',
+      role: 'start',
+      exclusive: true,
+    })
+  })
+
+  it('reads either record from a rendered node', () => {
+    markGateAnswer('remembered-rpc')
+    expect(gateAnswerIn({ data: { source: { kind: 'user', rpcId: 'remembered-rpc' } } })).toBe(true)
+    expect(gateAnswerIn({ data: { source: gateSource } })).toBe(true)
+    expect(gateAnswerIn({ data: { source: { kind: 'user', rpcId: 'typed-by-hand' } } })).toBe(false)
+  })
+
+  it('ignores the marker carried by a non-user source', () => {
+    expect(gateAnswerDefinition.match(message({ kind: 'schedule', rpcId: 'gate-answer', gateAnswer: true }))).toBeNull()
   })
 
   it('publishes the answer hidden, keeping the exchange position', () => {
-    markGateAnswer('gate-answer-3')
-    const node = gateAnswerDefinition.buildViewNode?.(context('gate-answer-3', firstStep))
+    const node = gateAnswerDefinition.buildViewNode?.(context(gateSource, firstStep))
     expect(node).toMatchObject({
       kind: 'user',
       target: 'chat',
@@ -85,8 +110,7 @@ describe('the gate answer definition', () => {
   })
 
   it('keeps later-step input in the input group', () => {
-    markGateAnswer('gate-answer-4')
-    const node = gateAnswerDefinition.buildViewNode?.(context('gate-answer-4', { kind: 'unresolved' }))
+    const node = gateAnswerDefinition.buildViewNode?.(context(gateSource, { kind: 'unresolved' }))
     expect(node).toMatchObject({ visibility: 'hidden', groupTree: 'input' })
   })
 })

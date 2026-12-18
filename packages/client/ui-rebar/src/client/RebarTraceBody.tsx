@@ -427,7 +427,7 @@ function Affordances({ ui, inputActions, draft }: {
   const press = (send: string): void => {
     if (inputActions === undefined || !hide()) return
     inputActions.setDraft(send)
-    inputActions.submit({ hidden: markGateAnswer })
+    inputActions.submit({ gateAnswer: true, hidden: markGateAnswer })
   }
   const offer = buttons.length > 0 && !hidden
   return (

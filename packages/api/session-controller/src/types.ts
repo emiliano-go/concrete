@@ -274,6 +274,11 @@ export interface SessionPromptRequest {
   /** Non-whitespace text or attachments; an empty array continues an eligible failed idle Session. */
   readonly content: readonly PromptContentPart[]
   readonly clientTimeZone?: string
+  /**
+   * The prompt is a gate answer the person did not type. The Host records it on
+   * the durable message source so every client can keep its Chat row hidden.
+   */
+  readonly gateAnswer?: true
 }
 
 /** Receipt after one prompt enters the target Agent inbox. */
@@ -327,7 +332,18 @@ declare module '@deepseek-ai/dsh-llm' {
      * caller that submitted the prompt. `principal` is written only for a
      * caller other than the owner, so an absent `principal` means the owner.
      */
-    'user-rpc': { kind: 'user'; rpcId: SessionRequestId; clientTimeZone?: string; principal?: Principal }
+    'user-rpc': {
+      kind: 'user'
+      rpcId: SessionRequestId
+      clientTimeZone?: string
+      principal?: Principal
+      /**
+       * Set when the gate UI sent the message on the person's behalf. The
+       * engine consumes the message normally; clients use this marker to keep
+       * its synthetic Chat row and queue occurrence out of the UI.
+       */
+      gateAnswer?: true
+    }
     /** Empty retry user message with browser prompt correlation and caller metadata. */
     'retry-rpc': { kind: 'retry'; rpcId: SessionRequestId; clientTimeZone?: string; principal?: Principal }
   }

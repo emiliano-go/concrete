@@ -30,6 +30,12 @@ export interface MessageSubmission {
   readonly mode: InputSubmitMode
   readonly state?: MessageSubmissionState
   /**
+   * The gate UI sent this submission on the person's behalf. Its local echo is
+   * withdrawn, and the durable message source carries the same marker so Chat
+   * and queue rows stay hidden after a reload while the Turn runs normally.
+   */
+  readonly gateAnswer?: true
+  /**
    * Keep this submission out of Chat and report its Host request identity.
    * The callback runs once the submission is registered and before the prompt
    * is admitted, so a transcript Definition can recognize the durable message

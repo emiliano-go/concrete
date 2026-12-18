@@ -481,6 +481,7 @@ export class SessionInputShell implements SessionInput {
     }
     const submission: MessageSubmission = Object.freeze({
       timestamp, mode, ...source === undefined ? {} : { source }, ...state === undefined ? {} : { state },
+      ...options?.gateAnswer === undefined ? {} : { gateAnswer: true },
       ...options?.hidden === undefined ? {} : { hidden: options.hidden },
     })
     // Claimed pre-gate: a claim that does not declare attachment acceptance never
@@ -847,9 +848,9 @@ export class SessionInputShell implements SessionInput {
         return
       }
       const accept = (): void => { this.acceptSink(attempt) }
-      // Only a hidden submission carries its occurrence into the sink; the
+      // Only a gate answer carries its occurrence into the sink; the
       // ordinary call keeps its established shape.
-      this.settleSink(attempt, attempt.submission?.hidden === undefined
+      this.settleSink(attempt, attempt.submission?.gateAnswer === undefined && attempt.submission?.hidden === undefined
         ? this.deps.defaultSink(text, attachmentIds, mode, attempt.signal, accept)
         : this.deps.defaultSink(text, attachmentIds, mode, attempt.signal, accept, attempt.submission))
     }
@@ -976,6 +977,8 @@ export class SessionInputShell implements SessionInput {
       phase: core.phase,
       ...(core.claim !== undefined ? { claim: core.claim } : {}),
       occurrences: this.projection.occurrences,
+      // Mirrors the Inbox verbatim: other controls read its length, so the
+      // queue dock and steer-all filter the hidden gate answer themselves.
       queue: this.deps.inbox?.getSnapshot()?.['next-turn'] ?? EMPTY_QUEUE,
     }
   }

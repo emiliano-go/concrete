@@ -89,6 +89,8 @@ export interface SubagentPromptRequest {
   readonly content: readonly PromptContentPart[]
   /** Optional browser zone sampled for this exact human prompt. */
   readonly clientTimeZone?: string
+  /** The continuation was sent by the gate UI, so its durable source is marked synthetic. */
+  readonly gateAnswer?: true
 }
 
 /** Inbox identity returned once the continuation accepts one human message. */

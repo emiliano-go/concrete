@@ -5,21 +5,28 @@
  * ordinary user message: the engine resolves the pending operation from that
  * message, and the harness has no out-of-band gate channel. The message is
  * therefore real and durable, but it is not something the person wrote, so it
- * should not read as a chat bubble. The submission reports the Host request
- * identity it was registered under; the durable message records it as
- * `source.rpcId`, and this Definition claims exactly those messages and
- * publishes their row hidden.
+ * should not read as a chat bubble.
+ *
+ * Two records identify such a message, and this Definition accepts either:
+ * the submission carries the gate marker to the Host, which records it on the
+ * durable message source (`source.gateAnswer`), so every browser hides the row;
+ * and this browser also remembers the Host request identities it sent, which
+ * covers messages written before the Host marker existed. The marker is read
+ * from the Session log, so a reloaded Session suppresses the same rows while a
+ * person's own "confirm" message stays visible.
  */
 import type { ConversationNodeDefinition } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { MessageSource } from '@deepseek-ai/dsh-llm'
 
 /**
  * Where this browser remembers gate answers.
  *
- * The identity is durable (it rides the message as `source.rpcId`), but the
- * page that sent it is not: a reload would forget the answer and draw the
- * synthetic row again. Persisting the identities keeps the row hidden across
- * reloads in the same browser; another browser still shows it, because the
- * Host records no gate marker on the message.
+ * The identity is durable (it rides the message as `source.rpcId`), but a page
+ * that predates the Host marker has no marker to read back: a reload would
+ * forget the answer and draw the synthetic row again. Persisting the
+ * identities keeps those older rows hidden across reloads in the same browser;
+ * another browser still shows them, which is the safe fallback. New answers do
+ * not depend on this store, because their durable source carries the marker.
  */
 const STORAGE_KEY = 'dsh.rebar.gateAnswers'
 
@@ -72,24 +79,26 @@ export function markGateAnswer(requestId: string): void {
 }
 
 /**
- * Whether one rendered Chat node carries a gate answer this browser sent.
+ * Whether one rendered Chat node carries a gate answer.
  *
  * A Turn's footer gate is mounted again after a session switch or a reload,
  * so its own component state cannot be the only record that it was answered:
  * the durable answer row is. Chat view nodes are not this module's contract,
- * so the identity is read from their JSON, the same way the gate chip reads
- * trace affordances.
+ * so the record is read from their JSON, the same way the gate chip reads
+ * trace affordances. Either record counts: the Host marker on the source, or a
+ * request identity this browser sent before the marker existed.
  * @param node - any Chat view node.
- * @returns true when the node records a marked Host request identity.
+ * @returns true when the node records a gate answer.
  */
 export function gateAnswerIn(node: unknown): boolean {
-  if (gateAnswers.size === 0) return false
   let text: string
   try {
     text = JSON.stringify(node) ?? ''
   } catch {
     return false
   }
+  if (/"gateAnswer":true/u.test(text)) return true
+  if (gateAnswers.size === 0) return false
   for (const match of text.matchAll(/"rpcId":"([^"]+)"/gu)) {
     const requestId = match[1]
     if (requestId !== undefined && gateAnswers.has(requestId)) return true
@@ -98,16 +107,20 @@ export function gateAnswerIn(node: unknown): boolean {
 }
 
 /**
- * Whether one event is a gate answer this page sent.
+ * Whether one event is a gate answer: Host-marked, or sent by this browser
+ * before the marker existed.
  * @param event - any conversation event.
- * @returns true for the durable user message of a marked submission.
+ * @returns true for the durable user message of a gate answer.
  */
 function isGateAnswer(
   event: Parameters<ConversationNodeDefinition['match']>[0],
 ): event is Parameters<ConversationNodeDefinition['match']>[0] & { type: 'user/message' } {
   if (event.type !== 'user/message') return false
-  const source = event.data.source as { readonly kind?: unknown; readonly rpcId?: unknown }
-  return source.kind === 'user' && typeof source.rpcId === 'string' && gateAnswers.has(source.rpcId)
+  const source: MessageSource = event.data.source
+  if (source.kind !== 'user') return false
+  if ('gateAnswer' in source && source.gateAnswer === true) return true
+  const requestId = 'rpcId' in source ? source.rpcId : undefined
+  return typeof requestId === 'string' && gateAnswers.has(requestId)
 }
 
 /**

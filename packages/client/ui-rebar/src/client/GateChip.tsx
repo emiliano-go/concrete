@@ -113,7 +113,7 @@ export function GateChip({ turn, sessionId, inputActions, useChat, useInput }: G
   const press = useCallback((send: string) => {
     if (inputActions === undefined || !hide()) return
     inputActions.setDraft(send)
-    queueMicrotask(() => { inputActions.submit({ hidden: markGateAnswer }) })
+    queueMicrotask(() => { inputActions.submit({ gateAnswer: true, hidden: markGateAnswer }) })
   }, [hide, inputActions])
 
   if (gate === '' || hidden) return null

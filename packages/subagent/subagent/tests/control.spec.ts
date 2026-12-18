@@ -247,6 +247,15 @@ describe('subagent prompt Remote', () => {
     expect(delivery.mock.calls[0]?.[2].source).toEqual({ kind: 'user', rpcId: REQUEST_ID })
   })
 
+  it('records the gate marker on the durable continuation source', async () => {
+    const { ctx, subagents } = await bench({ [PARENT]: { status: 'idle' } })
+    const delivery = promptDelivery(ctx).mockResolvedValue('m-gate' as MessageId)
+
+    await expect(subagents.prompt({ ...promptRequest(), gateAnswer: true }, signal))
+      .resolves.toEqual({ messageId: 'm-gate' })
+    expect(delivery.mock.calls[0]?.[2].source).toEqual({ kind: 'user', rpcId: REQUEST_ID, gateAnswer: true })
+  })
+
   it('accepts UTC and rejects an empty, untrimmed, malformed, or unknown zone', async () => {
     const { ctx, subagents } = await bench({ [PARENT]: { status: 'idle' } })
     promptDelivery(ctx).mockResolvedValue('m-3' as MessageId)
