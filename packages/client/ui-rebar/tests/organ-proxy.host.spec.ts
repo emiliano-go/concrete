@@ -115,6 +115,34 @@ describe('the organ proxy', () => {
     }
   })
 
+  it('forwards organization paths under the same route with the asserted user', async () => {
+    const seen: Seen[] = []
+    const upstream = await engine((request, res) => {
+      seen.push(request)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{"user":"ana"}')
+    })
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    vi.stubEnv(PROXY_TOKEN_ENV, 'proxy-secret')
+    const { ctx, origin } = await dashboard()
+    try {
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/org/me`, {
+        headers: { [CF_ACCESS_EMAIL_HEADER]: 'ana@example.com' },
+      })
+      expect(response.status).toBe(200)
+      expect(seen).toEqual([{
+        method: 'GET',
+        url: '/v1/rebar/org/me',
+        ui: '1',
+        user: 'ana',
+        proxyToken: 'proxy-secret',
+        body: '',
+      }])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('answers 502 JSON, without waiting for the timeout, when the engine is unreachable', async () => {
     // Bind an ephemeral port, then release it: nothing listens there afterwards.
     const probe = createServer()

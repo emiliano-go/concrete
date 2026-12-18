@@ -46,6 +46,7 @@ describe('the address book', () => {
       { kind: 'calendar' } as const,
       { kind: 'capabilities' } as const,
       { kind: 'memory' } as const,
+      { kind: 'org' } as const,
       { kind: 'tracked' } as const,
       { kind: 'tool', tool: 'expenses' } as const,
       { kind: 'native', page: 'models' } as const,

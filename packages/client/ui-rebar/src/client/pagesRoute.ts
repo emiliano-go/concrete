@@ -26,6 +26,7 @@ export type RebarRoute =
   | { readonly kind: 'calendar' }
   | { readonly kind: 'capabilities' }
   | { readonly kind: 'memory' }
+  | { readonly kind: 'org' }
   | { readonly kind: 'tracked' }
   | { readonly kind: 'tool'; readonly tool: string }
   | { readonly kind: 'native'; readonly page: NativePage }
@@ -97,6 +98,7 @@ export function parseRoute(hash: string): RebarRoute | null {
   if (only === 'calendar') return { kind: 'calendar' }
   if (only === 'capabilities') return { kind: 'capabilities' }
   if (only === 'memory') return { kind: 'memory' }
+  if (only === 'org') return { kind: 'org' }
   if (only === TRACKED_SEGMENT) return { kind: 'tracked' }
   if (isNativePage(only)) return { kind: 'native', page: only }
   return { kind: 'missing', path }
@@ -116,6 +118,7 @@ export function routeHash(route: RebarRoute): string {
     case 'calendar': return `#${REBAR_PREFIX}/calendar`
     case 'capabilities': return `#${REBAR_PREFIX}/capabilities`
     case 'memory': return `#${REBAR_PREFIX}/memory`
+    case 'org': return `#${REBAR_PREFIX}/org`
     case 'tracked': return `#${REBAR_PREFIX}/${TRACKED_SEGMENT}`
     case 'tool': return `#${REBAR_PREFIX}/${TRACKED_SEGMENT}/${encodeURIComponent(route.tool)}`
     case 'native': return `#${REBAR_PREFIX}/${route.page}`

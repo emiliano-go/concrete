@@ -15,6 +15,9 @@ import { PagesMath } from './PagesMath.tsx'
 import { codeTool } from './codeTools.ts'
 import { mathTool } from './mathTools.ts'
 import { DASHBOARD_MODULES } from './dashboardModules.tsx'
+import { PagesOrg } from './PagesOrg.tsx'
+import { useOrgIdentity } from './useOrg.ts'
+import { WorkspaceSwitcher } from './WorkspaceSwitcher.tsx'
 import css from './Pages.module.css'
 
 /** A tab's classes, with the active one marked. */
@@ -68,6 +71,9 @@ function CodePage({ name }: { readonly name: string }) {
 function Layer({ route }: { route: RebarRoute }) {
   const body = useRef<HTMLDivElement | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
+  // The identity is read once here and shared by the chrome switcher and the
+  // organization page, so a switch made in one is the switch the other sees.
+  const org = useOrgIdentity()
 
   // Entering the layer replaces the chat and collapses the sidebar to its
   // rail; leaving restores the sidebar exactly as it was found.
@@ -104,9 +110,12 @@ function Layer({ route }: { route: RebarRoute }) {
             <h1 className={css.pageTitle}>Dashboard</h1>
             <p className={css.pageIntro}>Today at a glance, and every surface behind the chat.</p>
           </div>
-          <Button variant="outline" size="sm" className={css.close} onClick={closePage}>
-            Back to chat
-          </Button>
+          <div className={css.topActions}>
+            <WorkspaceSwitcher org={org} />
+            <Button variant="outline" size="sm" className={css.close} onClick={closePage}>
+              Back to chat
+            </Button>
+          </div>
         </header>
         <nav className={css.nav} aria-label="dashboard pages">
           {DASHBOARD_MODULES.map(module => (
@@ -124,10 +133,12 @@ function Layer({ route }: { route: RebarRoute }) {
       </div>
 
       <div className={css.body} ref={body}>
-        {DASHBOARD_MODULES.filter(module => module.owns(route)).map((module) => {
+        {DASHBOARD_MODULES.filter(module => module.owns(route) && module.page !== undefined).map((module) => {
           const Page = module.page
+          if (Page === undefined) return null
           return <Page key={module.id} />
         })}
+        {route.kind === 'org' ? <PagesOrg org={org} /> : null}
         {route.kind === 'capabilities' ? <PagesCapabilities /> : null}
         {route.kind === 'tracked' ? <PagesTracked /> : null}
         {route.kind === 'tool' ? <PagesTrackedTool tool={route.tool} /> : null}

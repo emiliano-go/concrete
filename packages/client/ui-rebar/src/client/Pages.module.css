@@ -64,6 +64,14 @@
   flex: none;
 }
 
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .nav {
   display: flex;
   flex-wrap: wrap;

@@ -39,6 +39,33 @@ The row takes no configuration. Its two runtime knobs are environment values rea
 |---|---|---|
 | `REBAR_ORGAN_ORIGIN` | `http://127.0.0.1:8791` | Origin of the local REBAR engine the `/v1/rebar` dashboard proxy forwards to. |
 
+### Organization API contract (expected)
+
+The Organization page and the workspace switcher call the paths below through the same `/v1/rebar` proxy. They are a contract with the engine, not routes this package creates: an engine that does not serve them answers `404`, `405` or `501`, and the UI then says the surface is not deployed while still showing the identity carried by `GET /v1/rebar/records`.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| `GET` | `/v1/rebar/org/me` | — | `{ user: { id, name, email, role, admin }, workspace, org, orgs, orgMode }` |
+| `GET` | `/v1/rebar/org` | — | `{ orgs: [{ id, name, role, memberCount, mode }] }` |
+| `POST` | `/v1/rebar/org` | `{ name }` | `{ org }` |
+| `POST` | `/v1/rebar/org/select` | `{ orgId: string \| null }` | `{ org, orgMode }` |
+| `POST` | `/v1/rebar/org/mode` | `{ enabled: boolean }` | `{ orgMode }` |
+| `GET` | `/v1/rebar/org/members?org=` | — | `{ members: [{ id, user, email, role, status, joinedAt }] }` |
+| `PATCH` | `/v1/rebar/org/members/:id` | `{ role }` | `{ member }` |
+| `DELETE` | `/v1/rebar/org/members/:id` | — | any `2xx` |
+| `GET` | `/v1/rebar/org/invites` | — | `{ invites: [{ id, email, role, status, createdAt, expiresAt }] }` |
+| `POST` | `/v1/rebar/org/invites` | `{ email, role }` | `{ invite }` |
+| `DELETE` | `/v1/rebar/org/invites/:id` | — | any `2xx` |
+| `GET` | `/v1/rebar/org/settings?org=` | — | `{ settings: { attention_window, doc_context_window, caps, defaults, attentionChoices, documentChoices } }` |
+| `POST` | `/v1/rebar/org/settings` | `{ attentionWindow, documentWindow, caps }` | `{ settings }` |
+| `GET` | `/v1/rebar/users` | — | `{ users: [{ id, name, email, role, status, orgs }] }` |
+
+`401` means the browser presented no accepted identity, `403` means the person is known but not an admin for that action, and `5xx` is a real failure with a retry. The client is deliberately liberal about envelopes (`settings` or a bare report, `org` or a bare row) and strict about values it writes: an attention or document value the engine did not offer is refused before the request, and a cap name the engine does not know comes back as the engine's own refusal.
+
+Every path is configurable at runtime: a deployment may set `window.__REBAR_ORG_API__` before the bundle boots, and an embedding or test may call `configureOrgApi`. The defaults are exported as `DEFAULT_ORG_ENDPOINTS`.
+
+The data-scope control stores its choice under `dsh.rebar.scope` and adds `?scope=org` to the records, memory and capabilities reads when the shared side is selected; an engine that does not know the parameter ignores it.
+
 The shipped row in `packages/bundle/web-app/cordis.patch.yml` is the whole mount:
 
 ```yaml
@@ -66,9 +93,10 @@ The browser half (`src/client/index.ts`) registers slots rather than pages of it
 | Gate and confirm state | [`src/client/GateChip.tsx`](src/client/GateChip.tsx), [`src/client/gateState.ts`](src/client/gateState.ts), [`src/client/gateAnswer.ts`](src/client/gateAnswer.ts) |
 | Math and code tool rows | [`src/client/MathToolView.tsx`](src/client/MathToolView.tsx), [`src/client/CodeToolView.tsx`](src/client/CodeToolView.tsx), [`src/client/mathResult.ts`](src/client/mathResult.ts), [`src/client/codeResult.ts`](src/client/codeResult.ts) |
 | Dashboard pages | [`src/client/RebarPages.tsx`](src/client/RebarPages.tsx), [`src/client/PagesHub.tsx`](src/client/PagesHub.tsx), [`src/client/organ.ts`](src/client/organ.ts) |
+| Organization and identity | [`src/client/PagesOrg.tsx`](src/client/PagesOrg.tsx), [`src/client/OrgMembers.tsx`](src/client/OrgMembers.tsx), [`src/client/OrgSettings.tsx`](src/client/OrgSettings.tsx), [`src/client/WorkspaceSwitcher.tsx`](src/client/WorkspaceSwitcher.tsx), [`src/client/orgApi.ts`](src/client/orgApi.ts), [`src/client/orgScope.ts`](src/client/orgScope.ts), [`src/client/useOrg.ts`](src/client/useOrg.ts) |
 | Composer controls | [`src/client/RebarTools.tsx`](src/client/RebarTools.tsx), [`src/client/tools.ts`](src/client/tools.ts), [`src/client/AutoWebChip.tsx`](src/client/AutoWebChip.tsx) |
 
-Tests live in `tests/` and run in the client and host Vitest projects: gate state and answers, labels, math result rendering, the organ proxy, page routing, slot registration, and the Session stamp.
+Tests live in `tests/` and run in the client and host Vitest projects: gate state and answers, labels, math result rendering, the organ proxy, page routing, slot registration, the Session stamp, and the organization client and page (identity and switching, creation, membership, organization mode, settings, permissions and error states).
 
 </details>
 
@@ -103,6 +131,7 @@ These limits are current package constraints, not a task backlog.
 
 - **The tool palette trails the registry** — `src/client/tools.ts` mirrors 15 of the 27 record tools declared in `tools_registry.json`, so newer archives have no ready-made sample until each phrase is verified against the running model.
 - **Dashboard pages need the local engine** — every page reads through `/v1/rebar`, so an engine that is down or silent shows the proxy's `502` and no data.
+- **Organization management needs an engine that serves it** — the contract above is expected, not implemented by this package; without it the page explains the state and keeps the records identity.
 - **The Session stamp is observe-only** — the `llm/stream` listener computes the marker and discards it; header-level stamping waits for a runtime seam that exposes request-scoped header preparation to plugins.
 - **Web platform only** — the client declaration is `platform: web`; a non-browser client has no slot surface for these registrations.
 

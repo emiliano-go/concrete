@@ -27,7 +27,11 @@ export interface DashboardModule {
   readonly matches: (route: RebarRoute) => boolean
   /** Whether this module renders the page body for the route. */
   readonly owns: (route: RebarRoute) => boolean
-  readonly page: ComponentType
+  /**
+   * The page body. Omitted when the frame must render it itself because it
+   * needs the workspace controller, as the organization page does.
+   */
+  readonly page?: ComponentType
 }
 
 function ModelsPage() {
@@ -76,6 +80,16 @@ export const DASHBOARD_MODULES: readonly DashboardModule[] = [
     matches: route => route.kind === 'memory',
     owns: route => route.kind === 'memory',
     page: PagesMemory,
+  },
+  {
+    id: 'org',
+    title: 'Organization',
+    order: 35,
+    route: { kind: 'org' },
+    matches: route => route.kind === 'org',
+    owns: () => false,
+    // Rendered by RebarPages, which owns the workspace controller the page
+    // reads; the frame passes it down instead of hiding it in a module global.
   },
   {
     id: 'canvas',
