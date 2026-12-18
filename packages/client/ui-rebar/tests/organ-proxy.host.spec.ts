@@ -12,8 +12,8 @@ import WebServer from '@deepseek-ai/dsh-host-webserver'
 import { LlmRuntime } from '@deepseek-ai/dsh-llm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  apply, DEFAULT_ORGAN_ORIGIN, inject, MAX_PROXY_BODY, organOrigin, ORGAN_ORIGIN_ENV, ORGAN_ROUTE,
-  ORGAN_TIMEOUT_MS,
+  apply, CF_ACCESS_EMAIL_HEADER, dashboardUser, DEFAULT_ORGAN_ORIGIN, inject, MAX_PROXY_BODY,
+  organOrigin, ORGAN_ORIGIN_ENV, ORGAN_ROUTE, ORGAN_TIMEOUT_MS, PROXY_TOKEN_ENV,
 } from '../src/index.ts'
 
 /** One request the fake engine saw. */
@@ -21,6 +21,8 @@ interface Seen {
   readonly method: string | undefined
   readonly url: string | undefined
   readonly ui: string | undefined
+  readonly user: string | undefined
+  readonly proxyToken: string | undefined
   readonly body: string
 }
 
@@ -47,6 +49,8 @@ async function engine(onRequest: (seen: Seen, res: import('node:http').ServerRes
         method: req.method,
         url: req.url,
         ui: req.headers['x-rebar-ui'] as string | undefined,
+        user: req.headers['x-rebar-user'] as string | undefined,
+        proxyToken: req.headers['x-rebar-proxy-token'] as string | undefined,
         body: Buffer.concat(chunks).toString('utf8'),
       }, res)
     })
@@ -102,6 +106,8 @@ describe('the organ proxy', () => {
         method: 'POST',
         url: '/v1/rebar/verify?q=chess&n=2',
         ui: '1',
+        user: undefined,
+        proxyToken: undefined,
         body: '{"claim":"the king moves one square"}',
       }])
     } finally {
@@ -126,10 +132,24 @@ describe('the organ proxy', () => {
       expect(response.headers.get('content-type')).toContain('application/json')
       expect(await response.json()).toEqual({
         error: 'rebar engine unreachable',
-        origin: upstream,
-        reason: expect.any(String) as string,
+        reason: 'connect',
       })
       expect(Date.now() - started).toBeLessThan(ORGAN_TIMEOUT_MS)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('does not name the engine origin in a failed proxy answer', async () => {
+    const upstream = 'http://127.0.0.1:1'
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    const { ctx, origin } = await dashboard()
+    try {
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/proactive`)
+      const text = await response.text()
+      expect(response.status).toBe(502)
+      expect(text).not.toContain('127.0.0.1')
+      expect(text).not.toContain(upstream)
     } finally {
       await ctx.fiber.dispose()
     }
@@ -194,5 +214,123 @@ describe('the organ proxy', () => {
     } finally {
       await ctx.fiber.dispose()
     }
+  })
+
+  it('asserts the Cloudflare Access user and never one the client sent', async () => {
+    const seen: Seen[] = []
+    const upstream = await engine((request, res) => {
+      seen.push(request)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{"ok":true}')
+    })
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    vi.stubEnv(PROXY_TOKEN_ENV, 'proxy-secret')
+    const { ctx, origin } = await dashboard()
+    try {
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/records`, {
+        headers: {
+          [CF_ACCESS_EMAIL_HEADER]: 'Alice@Example.com',
+          // A client-supplied identity must be dropped, not forwarded.
+          'x-rebar-user': 'admin',
+          'x-rebar-proxy-token': 'guessed',
+        },
+      })
+      expect(response.status).toBe(200)
+      expect(seen[0]?.user).toBe('alice')
+      expect(seen[0]?.proxyToken).toBe('proxy-secret')
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('refuses a request with no Access identity when a proxy token is configured', async () => {
+    const seen: Seen[] = []
+    const upstream = await engine((request, res) => {
+      seen.push(request)
+      res.writeHead(200)
+      res.end('{}')
+    })
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    vi.stubEnv(PROXY_TOKEN_ENV, 'proxy-secret')
+    const { ctx, origin } = await dashboard()
+    try {
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/records`)
+      expect(response.status).toBe(401)
+      expect(seen).toEqual([])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('refuses a cross-origin state change and keeps same-origin ones working', async () => {
+    const seen: Seen[] = []
+    const upstream = await engine((request, res) => {
+      seen.push(request)
+      res.writeHead(200)
+      res.end('{}')
+    })
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    const { ctx, origin } = await dashboard()
+    try {
+      const crossed = await fetch(`${origin}${ORGAN_ROUTE}/connections/discover`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+        body: '{}',
+      })
+      expect(crossed.status).toBe(403)
+      expect(seen).toEqual([])
+      const same = await fetch(`${origin}${ORGAN_ROUTE}/connections/discover`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin },
+        body: '{}',
+      })
+      expect(same.status).toBe(200)
+      expect(seen).toHaveLength(1)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('times out a stalled request body instead of holding the handler', async () => {
+    const upstream = await engine((_request, res) => {
+      res.writeHead(200)
+      res.end('{}')
+    })
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    const { ctx, origin } = await dashboard()
+    const url = new URL(origin)
+    const started = Date.now()
+    const answer = await new Promise<string>((resolve, reject) => {
+      const socket = connect(Number(url.port), url.hostname, () => {
+        socket.write(`POST ${ORGAN_ROUTE}/verify HTTP/1.1\r\nHost: ${url.host}\r\n`
+          + 'Content-Type: application/json\r\nContent-Length: 100\r\nConnection: close\r\n\r\n{')
+      })
+      let text = ''
+      socket.on('data', (chunk) => { text += String(chunk) })
+      socket.on('end', () => { resolve(text) })
+      socket.on('error', reject)
+    })
+    try {
+      expect(answer.split('\r\n')[0]).toContain('502')
+      expect(answer).toContain('timeout')
+      expect(Date.now() - started).toBeLessThan(ORGAN_TIMEOUT_MS * 3)
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+})
+
+describe('dashboard identity', () => {
+  it('maps an Access address to a workspace user', () => {
+    expect(dashboardUser('Alice@Example.com')).toBe('alice')
+    expect(dashboardUser(undefined)).toBeUndefined()
+    expect(dashboardUser('')).toBeUndefined()
+    expect(dashboardUser('../../etc@example.com')).toBeUndefined()
+  })
+
+  it('honours an explicit address map', () => {
+    expect(dashboardUser('a@corp.example', {
+      REBAR_ORGAN_USER_MAP: JSON.stringify({ 'a@corp.example': 'alice' }),
+    })).toBe('alice')
   })
 })
