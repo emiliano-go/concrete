@@ -97,6 +97,32 @@ export function orgScopeHeaders(): Record<string, string> {
 }
 
 /**
+ * Listen for a workspace change: scope, selected organization, or server.
+ *
+ * Writes happen in pairs (organization then scope), so listeners are told once
+ * per turn of the event loop rather than once per write.
+ * @param listener - called after the workspace choice changed.
+ * @returns a disposer that removes both listeners.
+ */
+export function subscribeWorkspace(listener: () => void): () => void {
+  let queued = false
+  const bump = (): void => {
+    if (queued) return
+    queued = true
+    queueMicrotask(() => {
+      queued = false
+      listener()
+    })
+  }
+  window.addEventListener(SCOPE_CHANGED, bump)
+  window.addEventListener(ORG_CHANGED, bump)
+  return () => {
+    window.removeEventListener(SCOPE_CHANGED, bump)
+    window.removeEventListener(ORG_CHANGED, bump)
+  }
+}
+
+/**
  * The scope as component state, shared across mounted surfaces.
  * @returns the current scope, and a setter that stores and broadcasts it.
  */

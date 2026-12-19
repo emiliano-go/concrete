@@ -189,7 +189,15 @@ function ServerStep({ controller }: { readonly controller: OnboardingController 
 /** The organization step: join, create, choose, or defer. */
 function OrgStep({ controller }: { readonly controller: OnboardingController }) {
   const { draft, update, orgs, probe } = controller
-  const [mode, setMode] = useOrgMode(draft.orgChoice, (value) => { update({ orgChoice: value }) })
+  const mode = draft.orgChoice
+  const setMode = useCallback((value: string): void => {
+    if (value === mode || (value !== 'invite' && value !== 'create' && value !== 'select' && value !== 'skip')) return
+    // A mode change drops the organization the previous mode picked: "Not now"
+    // after joining must not still finish in the organization.
+    update(value === 'select'
+      ? { orgChoice: value }
+      : { orgChoice: value, orgId: '', orgName: '' })
+  }, [mode, update])
   const codeId = useId()
   const nameId = useId()
   const listId = useId()
@@ -285,16 +293,6 @@ function OrgStep({ controller }: { readonly controller: OnboardingController }) 
       )}
     </>
   )
-}
-
-/** A local switch for the organization mode, seeded from the draft. */
-function useOrgMode(initial: string, set: (value: 'invite' | 'create' | 'select' | 'skip') => void): readonly [
-  string, (value: string) => void,
-] {
-  const pick = (value: string): void => {
-    if (value === 'invite' || value === 'create' || value === 'select' || value === 'skip') set(value)
-  }
-  return [initial, pick] as const
 }
 
 /** The profile step. */

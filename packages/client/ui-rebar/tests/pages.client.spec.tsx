@@ -17,6 +17,7 @@ import { PagesNative } from '../src/client/PagesNative.tsx'
 import { PagesTracked, PagesTrackedTool } from '../src/client/PagesTracked.tsx'
 import { CODE_TOOLS } from '../src/client/codeTools.ts'
 import { setSource } from '../src/client/sources.ts'
+import { writeScope, writeSelectedOrg } from '../src/client/orgScope.ts'
 import { title, words } from '../src/client/labels.ts'
 import { monthGrid, monthTitle, shiftMonth } from '../src/client/month.ts'
 
@@ -71,6 +72,8 @@ describe('the address book', () => {
     expect(() => parseRoute('#/rebar/math/%E0%A4%A')).not.toThrow()
     expect(parseRoute('#/rebar/math/%E0%A4%A')).toEqual({ kind: 'math', name: '%E0%A4%A' })
     expect(parseRoute('#/rebar/tracked/%')).toEqual({ kind: 'tool', tool: '%' })
+    expect(() => parseRoute('#/rebar/code/%E0%A4%A')).not.toThrow()
+    expect(parseRoute('#/rebar/code/%E0%A4%A')).toEqual({ kind: 'code', name: '%E0%A4%A' })
   })
 })
 
@@ -368,6 +371,21 @@ describe('the memory page', () => {
     }])
     render(<PagesMemory />)
     expect(await screen.findByText('the memory mirror is off, so nothing is written or read')).toBeTruthy()
+  })
+
+  it('re-reads when the workspace switches, so the old scope never stays on screen', async () => {
+    let reads = 0
+    setSource('memory', async () => {
+      reads += 1
+      return [{ ...REMEMBERED, items: [{ ...FACT, statement: reads === 1 ? 'first scope claim' : 'second scope claim' }] }]
+    })
+    render(<PagesMemory />)
+    expect(await screen.findByText('first scope claim')).toBeTruthy()
+    writeSelectedOrg('acme')
+    writeScope('org')
+    expect(await screen.findByText('second scope claim')).toBeTruthy()
+    expect(screen.queryByText('first scope claim')).toBeNull()
+    window.localStorage.clear()
   })
 
   it('says so when the answer carries no memory', async () => {

@@ -380,7 +380,9 @@ export function summaryOf(
   draft: OnboardingDraft,
   orgs: Readonly<Record<string, string>> = {},
 ): readonly SummaryRow[] {
-  const org = draft.orgId === '' ? '' : orgs[draft.orgId] ?? (draft.orgName || draft.orgId)
+  const org = draft.orgChoice === 'skip' || draft.orgId === ''
+    ? ''
+    : orgs[draft.orgId] ?? (draft.orgName || draft.orgId)
   const rows: SummaryRow[] = [
     { label: 'Name', value: draft.displayName.trim() || '(not set)' },
     { label: 'Workspace', value: draft.workspace === 'local' ? 'Local only' : 'Organization' },
@@ -424,5 +426,5 @@ export function orgStepValue(draft: OnboardingDraft): string {
 
 /** The value recorded for the engine's `scope` onboarding step. */
 export function scopeStepValue(draft: OnboardingDraft): 'personal' | 'org' {
-  return draft.workspace === 'org' && draft.orgId !== '' ? 'org' : 'personal'
+  return draft.workspace === 'org' && draft.orgChoice !== 'skip' && draft.orgId !== '' ? 'org' : 'personal'
 }

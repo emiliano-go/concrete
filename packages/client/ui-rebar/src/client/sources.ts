@@ -6,6 +6,7 @@
  * is open, the page subscribes, and the fields drawn are the fields returned.
  */
 import { useCallback, useEffect, useState } from 'react'
+import { subscribeWorkspace } from './orgScope.ts'
 
 /** One read of one Host surface. */
 export type SourceReader = () => Promise<readonly unknown[]>
@@ -55,7 +56,7 @@ function listsIn(value: unknown, depth: number): unknown[][] {
   for (const inner of Object.values(value)) {
     if (Array.isArray(inner)) {
       found.push(inner)
-      const sample = inner.find((item) => typeof item === 'object' && item !== null)
+      const sample = inner.find(item => typeof item === 'object' && item !== null)
       if (sample !== undefined) found.push(...listsIn(sample, depth + 1))
     } else if (typeof inner === 'object' && inner !== null) {
       found.push(...listsIn(inner, depth + 1))
@@ -82,7 +83,7 @@ export function asRows(value: unknown): readonly unknown[] {
   let bestScore = 0
   for (const candidate of candidates) {
     if (candidate.length === 0) continue
-    const objects = candidate.filter((item) => typeof item === 'object' && item !== null).length
+    const objects = candidate.filter(item => typeof item === 'object' && item !== null).length
     const score = candidate.length + (objects === candidate.length ? 1000 : 0)
     if (score <= bestScore) continue
     best = candidate
@@ -157,11 +158,15 @@ export function useSource(name: string): SourceState {
 
   useEffect(() => {
     const listener = (): void => {
-      setTick((value) => value + 1)
+      setTick(value => value + 1)
     }
     listeners.add(listener)
+    // A different workspace means different rows: the reader would otherwise
+    // keep showing the previous scope until the page was reloaded.
+    const unsubscribe = subscribeWorkspace(listener)
     return () => {
       listeners.delete(listener)
+      unsubscribe()
     }
   }, [])
 
@@ -193,7 +198,7 @@ export function useSource(name: string): SourceState {
   }, [name, tick])
 
   const reload = useCallback(() => {
-    setTick((value) => value + 1)
+    setTick(value => value + 1)
   }, [])
   return { rows, status, reason, reload }
 }

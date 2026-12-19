@@ -260,8 +260,9 @@ export function useOnboarding(options: OnboardingOptions = {}): OnboardingContro
         await saveOnboardingStep('org', orgStepValue(draft))
         await saveOnboardingStep('scope', scopeStepValue(draft))
       }
-      if (draft.workspace === 'org' && draft.orgId !== '') await selectOrg(draft.orgId)
-      else await selectOrg(null)
+      if (draft.workspace === 'org' && draft.orgChoice !== 'skip' && draft.orgId !== '') {
+        await selectOrg(draft.orgId)
+      } else await selectOrg(null)
       writePref('dsh.rebar.proactive', draft.proactive)
       writePref('dsh.rebar.notifications', draft.notifications)
       writePref('dsh.rebar.attention', !draft.serverDefaults)

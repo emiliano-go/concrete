@@ -260,6 +260,34 @@ describe('the join path', () => {
     expect(window.localStorage.getItem('dsh.rebar.scope')).toBe('org')
   })
 
+  it('keeps a deferred organization out of the finish after one was joined', async () => {
+    const onClose = vi.fn()
+    render(<OnboardingWizard onClose={onClose} />)
+    await screen.findByRole('heading', { name: 'Welcome' })
+    fireEvent.click(screen.getByRole('button', { name: 'Get started' }))
+    fireEvent.click(await screen.findByLabelText(/With an organization/))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' })) // page's own server
+    fireEvent.change(await screen.findByLabelText(/Invitation code/), { target: { value: 'abc123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Join organization' }))
+
+    // Back on the organization step, the reader changes their mind.
+    fireEvent.click(await screen.findByRole('button', { name: 'Back' }))
+    fireEvent.click(await screen.findByLabelText(/Not now/))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+
+    fireEvent.change(await screen.findByLabelText(/Display name/), { target: { value: 'Ana Lima' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' })) // defaults
+    fireEvent.click(await screen.findByLabelText(/I understand what is stored/))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish setup' }))
+
+    await waitFor(() => { expect(onClose).toHaveBeenCalled() })
+    expect(window.localStorage.getItem('dsh.rebar.org')).toBeNull()
+    expect(window.localStorage.getItem('dsh.rebar.scope')).toBe('personal')
+  })
+
   it('refuses to continue when the server does not answer as REBAR', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = urlOf(input)

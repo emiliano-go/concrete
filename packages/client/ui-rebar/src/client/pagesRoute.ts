@@ -86,7 +86,7 @@ export function parseRoute(hash: string): RebarRoute | null {
     return { kind: 'math', name: decodeSegment(parts[1] ?? '') }
   }
   if (parts.length === 2 && parts[0] === 'code') {
-    return { kind: 'code', name: decodeURIComponent(parts[1] ?? '') }
+    return { kind: 'code', name: decodeSegment(parts[1] ?? '') }
   }
   if (parts.length === 2 && parts[0] === TRACKED_SEGMENT) {
     return { kind: 'tool', tool: decodeSegment(parts[1] ?? '') }
