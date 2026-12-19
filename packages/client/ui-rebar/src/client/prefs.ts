@@ -15,6 +15,13 @@ import { useCallback, useEffect, useState } from 'react'
  */
 export const TOOL_PICKER = 'dsh.rebar.toolpicker'
 
+/**
+ * The pipeline builder in the composer. Off by default, so the chat input is
+ * exactly the chat input until someone asks for the builder; the chip that
+ * turns it on rides the composer's own control row.
+ */
+export const PIPELINE_MODE = 'dsh.rebar.pipeline'
+
 /** Fired on the window when a preference is written, carrying its key. */
 const CHANGED = 'rebar:pref'
 

@@ -214,6 +214,61 @@ describe('the organ proxy', () => {
     }
   })
 
+  it('forwards a pipeline write with its body and workspace header', async () => {
+    const seen: Array<{
+      readonly method?: string
+      readonly url?: string
+      readonly ui?: string
+      readonly org?: string
+      readonly body: string
+    }> = []
+    const upstream = createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on('data', chunk => chunks.push(chunk as Buffer))
+      req.on('end', () => {
+        seen.push({
+          method: req.method,
+          url: req.url,
+          ui: req.headers['x-rebar-ui'] as string | undefined,
+          org: req.headers['x-rebar-org'] as string | undefined,
+          body: Buffer.concat(chunks).toString('utf8'),
+        })
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end('{"saved":true}')
+      })
+    })
+    engines.push(upstream)
+    upstream.listen(0, '127.0.0.1')
+    await once(upstream, 'listening')
+    const origin = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`
+    vi.stubEnv(ORGAN_ORIGIN_ENV, origin)
+    const { ctx, origin: dashboardOrigin } = await dashboard()
+    try {
+      const payload = {
+        pipeline: {
+          name: 'daily',
+          steps: [{ id: 's1', tool: 'shopping', args: { item: 'milk' } }],
+        },
+      }
+      const response = await fetch(`${dashboardOrigin}${ORGAN_ROUTE}/pipelines/save`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'X-Rebar-Org': 'acme' },
+        body: JSON.stringify(payload),
+      })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ saved: true })
+      expect(seen).toEqual([{
+        method: 'POST',
+        url: '/v1/rebar/pipelines/save',
+        ui: '1',
+        org: 'acme',
+        body: JSON.stringify(payload),
+      }])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('answers 502 JSON, without waiting for the timeout, when the engine is unreachable', async () => {
     // Bind an ephemeral port, then release it: nothing listens there afterwards.
     const probe = createServer()

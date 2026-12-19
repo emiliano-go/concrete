@@ -23,6 +23,8 @@ import { gateAnswerDefinition } from './gateAnswer.ts'
 import { CODE_SERVER_PREFIX, CODE_TOOLS, CodeToolView } from './CodeToolView.tsx'
 import { MATH_SERVER_PREFIX, MATH_TOOLS, MathToolView } from './MathToolView.tsx'
 import { RebarTools } from './RebarTools.tsx'
+import { PipelineChip } from './PipelineChip.tsx'
+import { PipelinePanel } from './PipelinePanel.tsx'
 import { RebarPages } from './RebarPages.tsx'
 import { DASHBOARD_PANEL_ID, registerSidebarToggle } from './pagesRoute.ts'
 import { DashboardIcon } from './DashboardIcon.tsx'
@@ -90,6 +92,19 @@ export function apply(ctx: ClientContext): void {
     id: '@deepseek-ai/dsh-client-ui-rebar/tools',
     order: 20,
   } as never, RebarTools as never)), 'ui-rebar: tool picker')
+  // Pipeline mode is one switch beside the other composer chips. On, the dock
+  // above the input carries the builder; off, nothing is drawn and the chat
+  // input is untouched.
+  ctx.effect(() => slots.inject('conversation.input.left', () => ctx.slots.register({
+    name: 'conversation.input.left',
+    id: '@deepseek-ai/dsh-client-ui-rebar/pipeline',
+    order: 30,
+  } as never, PipelineChip as never)), 'ui-rebar: pipeline mode switch')
+  ctx.effect(() => slots.inject('conversation.input.dock', () => ctx.slots.register({
+    name: 'conversation.input.dock',
+    id: '@deepseek-ai/dsh-client-ui-rebar/pipeline-builder',
+    order: 5,
+  } as never, PipelinePanel as never)), 'ui-rebar: pipeline builder')
   // The dashboard is a main panel, like Plugins and Automation tasks: it sits
   // in the chat space and keeps the sidebar beside it.
   ctx.effect(() => slots.inject('main', () => ctx.slots.register({

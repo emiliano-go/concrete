@@ -1,0 +1,79 @@
+/* A light switch beside the composer's other chips: label plus a small track. */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 7px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  cursor: pointer;
+  opacity: 0.82;
+}
+
+.chipOn {
+  color: var(--dsw-alias-label-primary);
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .chip:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    opacity: 1;
+  }
+}
+
+.chip:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.label {
+  user-select: none;
+}
+
+.track {
+  position: relative;
+  width: 26px;
+  height: 15px;
+  flex: none;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.trackOn {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.knob {
+  position: absolute;
+  top: 1.5px;
+  left: 1.5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-tertiary);
+  transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.knobOn {
+  transform: translateX(11px);
+  background: var(--dsw-alias-label-on-color, #fff);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .knob {
+    transition: none;
+  }
+}
