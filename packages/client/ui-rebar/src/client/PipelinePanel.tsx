@@ -13,7 +13,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import {
-  deletePipeline, getPipeline, listPipelines, pausePipeline, pollRun,
+  deletePipeline, getPipeline, listPipelines, pausePipeline,
   previewPipeline, renderTemplate, runPipeline, savePipeline, PipelineApiError,
   type Pipeline, type PipelineChecked, type PipelinePreview,
   type PipelineSummary, type PipelineTemplate, type RunRecord,
@@ -141,7 +141,7 @@ export function PipelinePanel(_props: PipelinePanelProps) {
       (answer) => {
         setRows(answer.pipelines)
         setTemplates(answer.templates)
-        setMode(answer.proactiveMode)
+        setMode(answer.proactiveMode ?? 'observe')
         setListState('ready')
       },
       (why: unknown) => {
@@ -183,21 +183,6 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     )
     return () => { controller.abort() }
   }, [on, scope, reload])
-
-  // One poll a second while a run is live. The id and status are the deps, so
-  // an answer that finishes the run tears the timer down on the next render.
-  const runId = run?.id
-  const runStatus = run?.status
-  useEffect(() => {
-    if (runId === undefined || runStatus !== 'running') return
-    const timer = setInterval(() => {
-      void pollRun(runId).then(
-        (answer) => { setRun(answer.run) },
-        (why: unknown) => { setFailure(failureOf(why)) },
-      )
-    }, 1000)
-    return () => { clearInterval(timer) }
-  }, [runId, runStatus])
 
   const openConfirm = useCallback((next: Confirmation) => {
     restoreFocus.current = document.activeElement instanceof HTMLElement
@@ -305,17 +290,16 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     setRun(null)
     try {
       const answer = await runPipeline(target, approved)
-      if (answer.run !== undefined) {
-        setRun(answer.run)
-        setNotice(`Run started for ${target}; its steps report here as they finish.`)
-      } else {
-        // An engine without the pollable run answers the result inline.
-        setRun({ id: 'inline', pipeline: target,
-          status: answer.status ?? 'done', startedAt: new Date().toISOString(),
-          result: { status: answer.status, results: answer.results,
-            reason: answer.reason } })
-        setNotice(`Ran ${target}.`)
-      }
+      // The canonical run route executes the saved pipeline and answers the
+      // result, so the outcome is shown at once instead of being polled.
+      setRun({ id: 'run', pipeline: target,
+        status: answer.status ?? 'done', startedAt: new Date().toISOString(),
+        finishedAt: new Date().toISOString(),
+        result: { status: answer.status, results: answer.results,
+          reason: answer.reason ?? answer.error,
+          failed_step: answer.failed_step, attempts: answer.attempts,
+          skipped: answer.skipped } })
+      setNotice(`Ran ${target}.`)
     } catch (why) {
       setFailure(failureOf(why))
     } finally {

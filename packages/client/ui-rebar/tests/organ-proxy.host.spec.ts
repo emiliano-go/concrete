@@ -216,10 +216,10 @@ describe('the organ proxy', () => {
 
   it('forwards a pipeline write with its body and workspace header', async () => {
     const seen: Array<{
-      readonly method?: string
-      readonly url?: string
-      readonly ui?: string
-      readonly org?: string
+      readonly method?: string | undefined
+      readonly url?: string | undefined
+      readonly ui?: string | undefined
+      readonly org?: string | undefined
       readonly body: string
     }> = []
     const upstream = createServer((req, res) => {
@@ -245,12 +245,10 @@ describe('the organ proxy', () => {
     const { ctx, origin: dashboardOrigin } = await dashboard()
     try {
       const payload = {
-        pipeline: {
-          name: 'daily',
-          steps: [{ id: 's1', tool: 'shopping', args: { item: 'milk' } }],
-        },
+        name: 'daily',
+        steps: [{ id: 's1', tool: 'shopping', args: { item: 'milk' } }],
       }
-      const response = await fetch(`${dashboardOrigin}${ORGAN_ROUTE}/pipelines/save`, {
+      const response = await fetch(`${dashboardOrigin}${ORGAN_ROUTE}/pipelines/preview`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'X-Rebar-Org': 'acme' },
         body: JSON.stringify(payload),
@@ -259,7 +257,7 @@ describe('the organ proxy', () => {
       expect(await response.json()).toEqual({ saved: true })
       expect(seen).toEqual([{
         method: 'POST',
-        url: '/v1/rebar/pipelines/save',
+        url: '/v1/rebar/pipelines/preview',
         ui: '1',
         org: 'acme',
         body: JSON.stringify(payload),

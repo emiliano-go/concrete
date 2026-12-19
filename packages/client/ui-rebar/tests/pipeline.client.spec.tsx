@@ -71,16 +71,6 @@ function detailOf(preview: Record<string, unknown> = previewOf()): Record<string
   }
 }
 
-/** A finished background run. */
-function runOf(status = 'done'): Record<string, unknown> {
-  return { id: 'r1', pipeline: 'daily', status,
-    startedAt: '2026-12-18T12:00:00Z',
-    finishedAt: status === 'running' ? null : '2026-12-18T12:00:01Z',
-    result: status === 'done'
-      ? { status: 'done', results: { s1: 'added milk' } }
-      : null }
-}
-
 /** The capability answer the tool datalist reads. */
 const CAPS = { tools: [{ tool: 'shopping' }, { tool: 'expenses' }] }
 
@@ -206,7 +196,7 @@ describe('the pipeline builder', () => {
     expect(await screen.findByText(/No pipelines yet/)).toBeTruthy()
   })
 
-  it('runs the whole chatbar flow: validate, dry run, save, run, poll', async () => {
+  it('runs the whole chatbar flow: validate, dry run, save, run', async () => {
     enable()
     route({
       '/v1/rebar/pipelines': (init, url) => {
@@ -220,8 +210,8 @@ describe('the pipeline builder', () => {
       '/v1/rebar/capabilities': CAPS,
       '/v1/rebar/pipelines/preview': { ok: true, pipeline: { name: 'daily', steps: [] },
         preview: previewOf(), violations: [], fixes: [] },
-      '/v1/rebar/pipelines/run': { run: runOf('running'), pipeline: 'daily' },
-      '/v1/rebar/pipelines/runs/r1': { run: runOf() },
+      '/v1/rebar/pipelines/run': { pipeline: 'daily', status: 'done',
+        results: { s1: 'added milk' } },
     })
     panel()
     await screen.findByText(/No pipelines yet/)
@@ -244,8 +234,8 @@ describe('the pipeline builder', () => {
     ])
 
     fireEvent.click(screen.getByRole('button', { name: 'Run now' }))
-    expect(await screen.findByText(/Run started for daily/)).toBeTruthy()
-    expect(await screen.findByText('Finished.', {}, { timeout: 4000 })).toBeTruthy()
+    expect(await screen.findByText(/Ran daily/)).toBeTruthy()
+    expect(await screen.findByText('Finished.')).toBeTruthy()
     expect(screen.getByText('added milk')).toBeTruthy()
   })
 
@@ -277,7 +267,7 @@ describe('the pipeline builder', () => {
         })))
         : answer(listOf([rowOf({ name: 'cleanup' })])),
       '/v1/rebar/capabilities': CAPS,
-      '/v1/rebar/pipelines/run': { run: runOf('running'), pipeline: 'cleanup' },
+      '/v1/rebar/pipelines/run': { pipeline: 'cleanup', status: 'done' },
     })
     panel()
     fireEvent.change(await screen.findByLabelText('Pipeline name'),

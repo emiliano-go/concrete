@@ -108,9 +108,9 @@ export interface PipelineSummary {
 export interface PipelineList {
   readonly pipelines: readonly PipelineSummary[]
   readonly templates: readonly PipelineTemplate[]
-  readonly timezone: string
-  readonly proactiveMode: string
-  readonly scope: Readonly<Record<string, unknown>>
+  readonly timezone?: string
+  readonly proactiveMode?: string
+  readonly scope?: Readonly<Record<string, unknown>>
 }
 
 /** One saved pipeline with its preview, history and tick state. */
@@ -118,10 +118,10 @@ export interface PipelineDetail {
   readonly pipeline: Pipeline
   readonly preview: PipelinePreview
   readonly history: readonly string[]
-  readonly state: Readonly<Record<string, unknown>>
-  readonly timezone: string
-  readonly proactiveMode: string
-  readonly scope: Readonly<Record<string, unknown>>
+  readonly state?: Readonly<Record<string, unknown>>
+  readonly timezone?: string
+  readonly proactiveMode?: string
+  readonly scope?: Readonly<Record<string, unknown>>
 }
 
 /** The answer to a preview or a template render. */
@@ -146,7 +146,7 @@ export interface PipelineSaved {
   readonly proactive?: Readonly<Record<string, unknown>>
 }
 
-/** One run, as the client polls it. */
+/** One run, as the panel shows it. */
 export interface RunRecord {
   readonly id: string
   readonly pipeline: string
@@ -166,20 +166,24 @@ export interface RunRecord {
   } | null
 }
 
-/** The answer to starting a run: a pollable record, or a synchronous result. */
+/** The answer to starting a run: the engine runs it and answers the result. */
 export interface RunStarted {
-  readonly run?: RunRecord
   readonly pipeline?: string
   readonly status?: string
   readonly results?: Readonly<Record<string, string>>
   readonly reason?: string
+  readonly error?: string
+  readonly failed_step?: string
+  readonly attempts?: number
+  readonly skipped?: readonly string[]
 }
 
 /** The answer to a pause or resume. */
 export interface PipelinePaused {
   readonly paused: boolean
-  readonly state: Readonly<Record<string, unknown>>
+  readonly state?: Readonly<Record<string, unknown>>
   readonly pipeline: { readonly name: string; readonly schedule?: PipelineSchedule | null }
+  readonly proactive?: Readonly<Record<string, unknown>>
 }
 
 /** The one failure shape this client raises. */
@@ -340,7 +344,7 @@ export async function savePipeline(
   })
 }
 
-/** Start a saved pipeline in the background; the answer is a run id to poll. */
+/** Run a saved pipeline now; the engine answers the result of the run. */
 export async function runPipeline(
   name: string,
   approved: boolean,
@@ -348,14 +352,9 @@ export async function runPipeline(
 ): Promise<RunStarted> {
   return await ask('/run', {
     method: 'POST',
-    body: JSON.stringify({ name, approved, wait: false }),
+    body: JSON.stringify({ name, approved }),
     signal,
   })
-}
-
-/** One run's state. */
-export async function pollRun(id: string, signal?: AbortSignal): Promise<{ readonly run: RunRecord }> {
-  return await ask(`/runs/${encodeURIComponent(id)}`, { signal })
 }
 
 /** Pause or resume the proactive schedule of one saved pipeline. */
