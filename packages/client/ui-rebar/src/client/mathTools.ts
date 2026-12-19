@@ -14,7 +14,7 @@
  */
 
 /** One argument a math tool takes. */
-export type MathArg = {
+type MathArg = {
   /** The argument's wire name. */
   readonly name: string
   /** Whether the call fails without it. */

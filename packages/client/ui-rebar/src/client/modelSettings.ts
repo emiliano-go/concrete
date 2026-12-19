@@ -16,7 +16,7 @@
 import { ORGAN_ORIGIN, ORGAN_UI_HEADERS } from './organ.ts'
 
 /** The proxied engine path that reads and writes the windows. */
-export const MODEL_SETTINGS_PATH = '/v1/rebar/harness/caps'
+const MODEL_SETTINGS_PATH = '/v1/rebar/harness/caps'
 
 /** The same path, on the origin that served the dashboard. */
 export const MODEL_SETTINGS_ENDPOINT = `${ORGAN_ORIGIN}${MODEL_SETTINGS_PATH}`
@@ -34,7 +34,7 @@ export const ATTENTION_DEFAULT = 2048
 export const DOCUMENT_DEFAULT = 32768
 
 /** One window as the engine resolved it, beside what this build calls default. */
-export interface WindowSetting {
+interface WindowSetting {
   /** The value in force now. */
   readonly value: number
   /** Where that value came from, in the engine's own words; empty when unnamed. */

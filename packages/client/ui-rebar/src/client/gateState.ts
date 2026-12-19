@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /** What one gate's buttons need to know: whether to stay hidden, and the one-way hide. */
-export interface GateVanish {
+interface GateVanish {
   /** True once this Turn's gate was pressed or typed over. */
   readonly hidden: boolean
   /**

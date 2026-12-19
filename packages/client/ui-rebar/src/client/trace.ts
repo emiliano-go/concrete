@@ -29,7 +29,7 @@ export interface RebarUiAffordance {
 }
 
 /** What the turn was trying to do, in the user's own words plus the route. */
-export interface RebarTraceGoal {
+interface RebarTraceGoal {
   readonly text?: string | undefined
   readonly understood_as?: string | undefined
   readonly status?: string | undefined
@@ -37,13 +37,13 @@ export interface RebarTraceGoal {
 }
 
 /** One high-level stage the turn actually took. */
-export interface RebarTraceOutlineEntry {
+interface RebarTraceOutlineEntry {
   readonly label?: string
   readonly status?: string
 }
 
 /** One pipeline step, already labelled and classified by the backend. */
-export interface RebarTraceStep {
+interface RebarTraceStep {
   readonly index?: number
   readonly step?: string
   readonly label?: string
@@ -64,20 +64,20 @@ export interface RebarTraceEvidence {
 }
 
 /** How sure the turn is, and whether that is measured or unknown. */
-export interface RebarTraceUncertainty {
+interface RebarTraceUncertainty {
   readonly level?: string | undefined
   readonly basis?: string | undefined
   readonly reason?: string | undefined
 }
 
 /** What was checked before the answer, and what never ran. */
-export interface RebarTraceVerification {
+interface RebarTraceVerification {
   readonly outcome?: string | undefined
   readonly detail?: string | undefined
 }
 
 /** The outcome this trace led to. */
-export interface RebarTraceAnswer {
+interface RebarTraceAnswer {
   readonly status?: string | undefined
   readonly summary?: string | undefined
   readonly anchor?: string | undefined

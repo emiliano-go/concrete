@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 /** The two scopes a read may name. */
-export type WorkspaceScope = 'personal' | 'org'
+type WorkspaceScope = 'personal' | 'org'
 
 /** The stored preference key. */
 export const SCOPE_KEY = 'dsh.rebar.scope'

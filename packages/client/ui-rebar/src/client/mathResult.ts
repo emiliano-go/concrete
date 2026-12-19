@@ -11,7 +11,7 @@
 import { list, record, text } from './jsonValue.ts'
 
 /** How a call ended: closed, still open, or never read as a claim at all. */
-export type MathVerdict = 'closed' | 'open' | 'refused'
+type MathVerdict = 'closed' | 'open' | 'refused'
 
 /** One rung of the tactic ladder, as the search left it. */
 export interface MathRung {

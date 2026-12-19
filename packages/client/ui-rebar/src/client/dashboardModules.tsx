@@ -18,7 +18,7 @@ import { ModelSettings } from './ModelSettings.tsx'
 import type { RebarRoute } from './pagesRoute.ts'
 
 /** One addressable dashboard page. */
-export interface DashboardModule {
+interface DashboardModule {
   readonly id: string
   readonly title: string
   readonly order: number

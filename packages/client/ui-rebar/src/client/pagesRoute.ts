@@ -12,10 +12,10 @@
 import { useEffect, useState } from 'react'
 
 /** The Host surfaces that have a page of their own. */
-export const NATIVE_PAGES = ['models', 'plugins'] as const
+const NATIVE_PAGES = ['models', 'plugins'] as const
 
 /** One of those surfaces. */
-export type NativePage = (typeof NATIVE_PAGES)[number]
+type NativePage = (typeof NATIVE_PAGES)[number]
 
 /** One addressable page. */
 export type RebarRoute =
@@ -36,13 +36,13 @@ export type RebarRoute =
   | { readonly kind: 'missing'; readonly path: string }
 
 /** Prefix every rebar page shares. */
-export const REBAR_PREFIX = '/rebar'
+const REBAR_PREFIX = '/rebar'
 
 /** Main-panel key shared by the sidebar Dashboard entry and its page occupant. */
 export const DASHBOARD_PANEL_ID = 'rebar-dashboard'
 
 /** The segment that holds the organ's tracked tables, and one table per tool. */
-export const TRACKED_SEGMENT = 'tracked'
+const TRACKED_SEGMENT = 'tracked'
 
 /** Fired when a page closes without a navigation, so listeners re-read. */
 const ROUTE_EVENT = 'rebar:route'
@@ -132,19 +132,10 @@ export function routeHash(route: RebarRoute): string {
 }
 
 /** The overview. */
-export const HUB_HASH = routeHash({ kind: 'hub' })
+const HUB_HASH = routeHash({ kind: 'hub' })
 
 /** The Host calendar. */
 export const CALENDAR_HASH = routeHash({ kind: 'calendar' })
-
-/** What each tool may do, as the registry declares it. */
-export const CAPABILITIES_HASH = routeHash({ kind: 'capabilities' })
-
-/** What the organ remembers, split into its four systems. */
-export const MEMORY_HASH = routeHash({ kind: 'memory' })
-
-/** Every tracked table, as an index. */
-export const TRACKED_HASH = routeHash({ kind: 'tracked' })
 
 /**
  * Land on the overview when the address names no page.

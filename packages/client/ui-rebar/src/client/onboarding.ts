@@ -43,7 +43,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
 export type WorkspaceChoice = 'local' | 'org'
 
 /** What the reader chose to do about an organization. */
-export type OrgChoice = 'invite' | 'create' | 'select' | 'skip'
+type OrgChoice = 'invite' | 'create' | 'select' | 'skip'
 
 /** Where the draft is remembered. */
 export const DRAFT_KEY = 'dsh.rebar.onboarding.draft'
@@ -55,7 +55,7 @@ export const SKIP_KEY = 'dsh.rebar.onboarding.skipped'
 export const DONE_KEY = 'dsh.rebar.onboarding.done'
 
 /** Set for one tab so the automatic open cannot loop. */
-export const AUTO_KEY = 'dsh.rebar.onboarding.auto'
+const AUTO_KEY = 'dsh.rebar.onboarding.auto'
 
 /** The consent the reader gives before finishing. */
 export interface Consent {
@@ -113,7 +113,7 @@ function remember(key: string, value: string): void {
 }
 
 /** The browser's own time zone, when it names one. */
-export function browserTimezone(): string {
+function browserTimezone(): string {
   try {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone as string | undefined
     return zone ?? ''

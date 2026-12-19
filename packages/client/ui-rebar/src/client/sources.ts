@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { subscribeWorkspace } from './orgScope.ts'
 
 /** One read of one Host surface. */
-export type SourceReader = () => Promise<readonly unknown[]>
+type SourceReader = () => Promise<readonly unknown[]>
 
 const readers = new Map<string, SourceReader>()
 const listeners = new Set<() => void>()

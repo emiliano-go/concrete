@@ -24,7 +24,7 @@ import type { OnboardingController } from './useOnboarding.ts'
 import css from './Onboarding.module.css'
 
 /** What the frame hands the wizard. */
-export interface OnboardingWizardProps {
+interface OnboardingWizardProps {
   /** Leave the wizard, keeping the draft. */
   readonly onClose: () => void
   /** Setup finished, so identity and pages may refresh. */

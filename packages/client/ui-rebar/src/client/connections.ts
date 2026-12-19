@@ -4,7 +4,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { ORGAN_ORIGIN, ORGAN_UI_HEADERS } from './organ.ts'
 
-export interface ConnectionServerConfig {
+interface ConnectionServerConfig {
   readonly name: string
   readonly transport: 'stdio' | 'http'
   readonly command?: string
@@ -14,7 +14,7 @@ export interface ConnectionServerConfig {
   readonly headers?: string
 }
 
-export interface ConnectionMapping {
+interface ConnectionMapping {
   readonly title?: string
   readonly subtitle?: string
   readonly date?: string
@@ -44,7 +44,7 @@ export interface DashboardConnectionItem {
   readonly amount: number | null
 }
 
-export interface DashboardConnection {
+interface DashboardConnection {
   readonly id: string
   readonly name: string
   readonly title: string
@@ -57,7 +57,7 @@ export interface DashboardConnection {
   readonly updatedAt: string
 }
 
-export interface DashboardConnectionFeed {
+interface DashboardConnectionFeed {
   readonly id: string
   readonly name: string
   readonly title: string
@@ -77,7 +77,7 @@ export interface McpToolInfo {
   readonly outputSchema?: unknown
 }
 
-export interface ConnectionsState {
+interface ConnectionsState {
   readonly status: 'idle' | 'loading' | 'ready' | 'error'
   readonly servers: readonly ConnectionServerConfig[]
   readonly connections: readonly DashboardConnection[]

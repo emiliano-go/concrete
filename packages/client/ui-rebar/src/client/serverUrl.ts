@@ -14,10 +14,10 @@ import { configureOrgApi, DEFAULT_ORG_ENDPOINTS } from './orgApi.ts'
 import { writeScope, writeSelectedOrg } from './orgScope.ts'
 
 /** Where the chosen server is remembered. */
-export const SERVER_KEY = 'dsh.rebar.server'
+const SERVER_KEY = 'dsh.rebar.server'
 
 /** Fired on the window when the server choice changes. */
-export const SERVER_CHANGED = 'rebar:server'
+const SERVER_CHANGED = 'rebar:server'
 
 /**
  * The origin a typed address names.
@@ -101,7 +101,7 @@ export function writeServerUrl(url: string): void {
 }
 
 /** The absolute endpoints for one server origin. */
-export function serverEndpoints(origin: string): Record<keyof typeof DEFAULT_ORG_ENDPOINTS, string> {
+function serverEndpoints(origin: string): Record<keyof typeof DEFAULT_ORG_ENDPOINTS, string> {
   return {
     me: `${origin}${DEFAULT_ORG_ENDPOINTS.me}`,
     orgs: `${origin}${DEFAULT_ORG_ENDPOINTS.orgs}`,

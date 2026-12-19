@@ -11,7 +11,7 @@
 import { list, record, text } from './jsonValue.ts'
 
 /** How a code call ended: fine, worth a look, or failed. */
-export type CodeVerdict = 'ok' | 'attention' | 'failed'
+type CodeVerdict = 'ok' | 'attention' | 'failed'
 
 /** One finding a review reported. */
 export interface CodeFinding {
