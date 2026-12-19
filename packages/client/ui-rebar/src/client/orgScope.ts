@@ -48,7 +48,7 @@ export function writeScope(scope: WorkspaceScope): void {
   try {
     window.localStorage.setItem(SCOPE_KEY, scope)
   } catch {
-    // storage refused: the surface still shows the new scope for this session
+    // storage refused: the broadcast below still updates mounted surfaces for this session
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(SCOPE_CHANGED, { detail: SCOPE_KEY }))
@@ -97,7 +97,7 @@ export function orgScopeHeaders(): Record<string, string> {
 }
 
 /**
- * Listen for a workspace change: scope, selected organization, or server.
+ * Listen for a workspace change: scope or selected organization.
  *
  * Writes happen in pairs (organization then scope), so listeners are told once
  * per turn of the event loop rather than once per write.

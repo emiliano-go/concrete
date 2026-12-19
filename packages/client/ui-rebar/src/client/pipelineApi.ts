@@ -218,21 +218,24 @@ export class PipelineApiError extends Error {
 /** The base of the surface; the deployment's proxy forwards it. */
 const BASE = `${ORGAN_ORIGIN}/v1/rebar/pipelines`
 
-/** How long a dashboard call waits before reporting the engine as slow. */
+/** Default abort deadline for one dashboard call; a caller's signal replaces it. */
 const PATIENCE_MS = 8000
 
-/** A JSON object from an answer, or undefined. */
+/** Narrow an untrusted JSON answer to an object; arrays and null do not qualify. */
 function objectOf(value: unknown): Record<string, unknown> | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
   return value as Record<string, unknown>
 }
 
-/** A non-empty string from an answer. */
+/** The answer's trimmed string, or an empty string when it carries none. */
 function textOf(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-/** The signal to send: the caller's, or one that gives up. */
+/**
+ * The caller's signal, or a timeout so an unresponsive engine cannot hold the
+ * dashboard open. Undefined where the runtime lacks `AbortSignal.timeout`.
+ */
 function patience(given?: AbortSignal): AbortSignal | undefined {
   if (given !== undefined) return given
   if (typeof AbortSignal.timeout !== 'function') return undefined

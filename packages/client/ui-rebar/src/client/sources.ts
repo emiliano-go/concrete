@@ -46,6 +46,9 @@ export function unwrap(answer: unknown): unknown {
 
 /**
  * Every list inside an answer, to the depth a surface actually nests.
+ *
+ * The depth cap bounds the walk on an unfamiliar answer; each list is sampled
+ * at its first object because a group's shape repeats across its members.
  * @param value - the opened answer.
  * @param depth - how far down this is.
  * @returns the lists found, in the order they were met.
@@ -138,7 +141,8 @@ export function pluginRows(value: unknown): readonly unknown[] {
   return kept.length === 0 ? rows : kept
 }
 
-/** What a page knows about one surface. */export interface SourceState {
+/** What a page knows about one surface. */
+export interface SourceState {
   readonly rows: readonly unknown[]
   readonly status: 'waiting' | 'loading' | 'ready' | 'error'
   readonly reason: string
@@ -181,6 +185,7 @@ export function useSource(name: string): SourceState {
     setStatus('loading')
     reader().then(
       (value) => {
+        // A newer read may already have started; only the latest answer wins.
         if (!live) return
         setRows(value)
         setStatus('ready')

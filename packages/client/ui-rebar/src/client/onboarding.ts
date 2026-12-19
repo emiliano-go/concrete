@@ -93,7 +93,7 @@ export interface OnboardingDraft {
 /** The roles the profile step offers as a self-description. */
 export const ROLE_CHOICES = ['', 'developer', 'analyst', 'operator', 'admin', 'researcher', 'other'] as const
 
-/** A remembered answer from local storage, or a fallback. */
+/** Read a browser-stored value. Refused storage reads as empty, so setup still works in memory. */
 function stored(key: string): string {
   try {
     return window.localStorage.getItem(key) ?? ''
@@ -135,7 +135,7 @@ export function timezoneChoices(): readonly string[] {
   return found.length === 0 ? ['UTC', 'Europe/London', 'America/New_York', 'America/Montevideo', 'Asia/Tokyo'] : found
 }
 
-/** The locales the runtime can list, or a short useful set. */
+/** Locales offered in the picker; a fixed set, since `Intl` exposes no locale inventory. */
 export function localeChoices(): readonly string[] {
   return ['en', 'en-US', 'en-GB', 'es', 'pt-BR', 'fr', 'de', 'ja', 'zh-CN', 'ru']
 }
@@ -171,7 +171,12 @@ export function defaultDraft(profile?: OrgProfile | null, orgChoice?: { id: stri
   }
 }
 
-/** Whether an unknown value is a readable draft. */
+/**
+ * Whether an unknown value is a readable draft.
+ *
+ * This is a minimal guard for storage that may predate the current fields:
+ * `readDraft` fills every other field from a fresh default.
+ */
 function isDraft(value: unknown): value is OnboardingDraft {
   if (typeof value !== 'object' || value === null) return false
   const row = value as Record<string, unknown>
@@ -191,6 +196,8 @@ export function readDraft(): OnboardingDraft | null {
   try {
     const parsed: unknown = JSON.parse(raw)
     if (!isDraft(parsed)) return null
+    // Merge over fresh defaults so a draft written by an older build keeps
+    // working; only the consent object needs its own nested merge.
     const base = defaultDraft()
     const stored: Partial<OnboardingDraft> = parsed
     return {
@@ -276,6 +283,8 @@ export function needsOnboarding(
   flags: { skipped?: boolean; done?: boolean } = {},
 ): boolean {
   if (flags.done === true || flags.skipped === true) return false
+  // An unreadable report is not evidence of an unfinished account, and
+  // guessing would interrupt a reader who is already set up.
   if (onboarding === null) return false
   return !onboarding.complete
 }

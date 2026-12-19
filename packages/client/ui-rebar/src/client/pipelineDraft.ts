@@ -117,6 +117,9 @@ export function splitRefs(text: string): string[] {
 
 /**
  * One stored step as a form row.
+ *
+ * The engine record is untrusted JSON at this edge, so every field is narrowed
+ * before it reaches the form; a missing args object becomes the empty one.
  * @param step - the engine's step.
  * @returns the draft row.
  */
@@ -154,6 +157,8 @@ export function scheduleToFields(schedule?: PipelineSchedule | null): ScheduleFi
   const kind = schedule.cron !== undefined
     ? 'cron'
     : (schedule.every ?? 'day')
+  // A kind this form does not edit falls back to a daily schedule rather than
+  // dropping the stored one.
   return {
     enabled: true,
     kind: kind === 'week' || kind === 'interval_hours' ? kind : kind === 'cron' ? 'cron' : 'day',

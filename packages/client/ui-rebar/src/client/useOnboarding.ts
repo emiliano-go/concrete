@@ -112,6 +112,8 @@ export function useOnboarding(options: OnboardingOptions = {}): OnboardingContro
   const [probe, setProbe] = useState<ServerProbeResult | null>(null)
   const [probing, setProbing] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // Async answers outlive the component; this keeps them from setting state
+  // after unmount.
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -160,6 +162,8 @@ export function useOnboarding(options: OnboardingOptions = {}): OnboardingContro
   }, [attempt])
 
   const update = useCallback((patch: Partial<OnboardingDraft>) => {
+    // A probe result belongs to the address it tested, so editing the address
+    // invalidates it rather than letting the old reachability answer stand.
     if (patch.serverUrl !== undefined) setProbe(null)
     setDraft((current) => {
       const next = { ...current, ...patch }
@@ -194,6 +198,8 @@ export function useOnboarding(options: OnboardingOptions = {}): OnboardingContro
     probeServer(draft.serverUrl).then((result) => {
       if (!mounted.current) return
       setProbe(result)
+      // Only a reachable server is remembered: a failed probe must not
+      // repoint later reads at an address that did not answer.
       if (result.reachable) writeServerUrl(draft.serverUrl)
     }, (why: unknown) => {
       if (!mounted.current) return
@@ -213,6 +219,8 @@ export function useOnboarding(options: OnboardingOptions = {}): OnboardingContro
     setError('')
     setNotice('')
     const action = draft.orgChoice === 'invite'
+      // An accepted invite only returns the organization id, so the id stands
+      // in for the display name until the next organization list refreshes it.
       ? acceptInvite(draft.inviteCode).then(row => ({ id: row.orgId, name: row.orgId }))
       : draft.orgChoice === 'create' ? createOrg(draft.orgName) : Promise.resolve(null)
     action.then((row) => {
@@ -236,6 +244,8 @@ export function useOnboarding(options: OnboardingOptions = {}): OnboardingContro
   }, [draft, orgs, update])
 
   const finish = useCallback(() => {
+    // Every visible step is checked, not just the one on screen: the reader can
+    // reach review with an earlier answer no longer valid.
     for (const id of steps) {
       const refusal = validateStep(id, draft, probe)
       if (refusal !== '') {
@@ -249,6 +259,9 @@ export function useOnboarding(options: OnboardingOptions = {}): OnboardingContro
     setNotice('')
     const run = async (): Promise<void> => {
       if (draft.serverUrl.trim() !== '') writeServerUrl(draft.serverUrl)
+      // The account writes are skipped on an engine without the profile
+      // surface; the local preferences and completion markers below still
+      // apply, so the reader is not trapped in the wizard.
       if (supported) {
         await saveProfile({
           displayName: draft.displayName.trim(),

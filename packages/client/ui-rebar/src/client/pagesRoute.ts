@@ -167,14 +167,11 @@ export function openPage(route: RebarRoute): void {
   window.location.hash = routeHash(route).slice(1)
 }
 
-/**
- * Leave the page layer and return to the transcript.
- *
- * Clearing the hash with `replaceState` keeps the URL tidy (no trailing `#`)
- * and, unlike `history.back`, does not depend on how the reader arrived here.
- */
 let sidebarToggle: (() => void) | null = null
+// null means the page layer was not entered; otherwise it is the sidebar state
+// found on entry, so leaving can restore it.
 let sidebarWasCollapsed: boolean | null = null
+// Pages can nest; only the outermost enter/exit may touch the sidebar.
 let pagesDepth = 0
 
 /** Wire the layout service's sidebar toggle into the page layer. */
@@ -187,8 +184,8 @@ function sidebarCollapsedNow(): boolean {
 }
 
 /**
- * Entering any rebar page replaces the chat view and collapses the sidebar
- * to its rail, remembering whether it was open so leaving restores it.
+ * Entering any rebar page collapses the sidebar to its rail, remembering
+ * whether it was open so leaving restores it.
  */
 export function enterPages(): void {
   pagesDepth += 1
@@ -206,6 +203,12 @@ export function exitPages(): void {
   if (!was && sidebarToggle && sidebarCollapsedNow()) sidebarToggle()
 }
 
+/**
+ * Leave the page layer and return to the transcript.
+ *
+ * Clearing the hash with `replaceState` keeps the URL tidy (no trailing `#`)
+ * and, unlike `history.back`, does not depend on how the reader arrived here.
+ */
 export function closePage(): void {
   history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
   window.dispatchEvent(new Event(ROUTE_EVENT))

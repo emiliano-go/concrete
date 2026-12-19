@@ -60,7 +60,13 @@ function stateLabel(row: PipelineSummary): string {
   return 'manual'
 }
 
-/** Turn any thrown value into the panel's failure shape. */
+/**
+ * Turn any thrown value into the panel's failure shape.
+ *
+ * A refusal prefers the engine's own suggested fix, then the first fix in the
+ * payload; a transport error gets the proxy hint because the engine never
+ * answered to explain itself.
+ */
 function failureOf(why: unknown): Failure {
   if (why instanceof PipelineApiError) {
     const fixes = why.payload.fixes
@@ -76,7 +82,7 @@ function failureOf(why: unknown): Failure {
   return { message: String(why) }
 }
 
-/** The risky steps the engine named in a preview, for the confirmation. */
+/** The steps a run would change data with: destructive ids, or marked confirm/mutation. */
 function riskyOf(preview: PipelinePreview): Risky[] {
   const destructive = new Set(preview.summary.destructive)
   return preview.steps
@@ -184,6 +190,8 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     return () => { controller.abort() }
   }, [on, scope, reload])
 
+  // Focus returns to the control that opened the dialog, so cancelling leaves
+  // the keyboard where the person was rather than on the page body.
   const openConfirm = useCallback((next: Confirmation) => {
     restoreFocus.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
@@ -200,6 +208,8 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     if (confirm !== null) confirmButton.current?.focus()
   }, [confirm])
 
+  // Argument JSON is checked here, before any call, so the failure can name the
+  // step the person must fix instead of arriving as an engine refusal.
   const buildDraft = useCallback((): Pipeline | null => {
     const problem = argsProblem(steps)
     if (problem !== null) {
@@ -316,6 +326,8 @@ export function PipelinePanel(_props: PipelinePanelProps) {
         fix: 'A run executes the saved version, so press Save first.' })
       return
     }
+    // Approval is decided from the saved version's preview: the run executes
+    // that version, not the possibly unsaved draft in the form.
     setBusy('checking-run')
     setFailure(null)
     setNotice(`Checking the saved version of ${target}…`)
@@ -453,6 +465,8 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     setOn(false)
   }, [confirm, setOn])
 
+  // The dialog owns Escape and keeps Tab inside itself; the panel's own Escape
+  // handler stays out of the way while a confirmation is open.
   const onDialogKey = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault()
