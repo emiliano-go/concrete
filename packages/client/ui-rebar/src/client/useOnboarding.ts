@@ -88,11 +88,6 @@ export interface OnboardingController {
   readonly reload: () => void
 }
 
-/** A name for a step's neighbour, so the footer can say where it goes. */
-function neighbourOf(draft: OnboardingDraft, step: OnboardingStepId, direction: 1 | -1): OnboardingStepId {
-  return neighbourStep(draft, step, direction)
-}
-
 /**
  * The controller for one mounted wizard.
  * @param options - the frame callbacks and an optional start step.
@@ -183,12 +178,12 @@ export function useOnboarding(options: OnboardingOptions = {}): OnboardingContro
   const next = useCallback(() => {
     setStep((current) => {
       if (validateStep(current, draft, probe) !== '') return current
-      return neighbourOf(draft, current, 1)
+      return neighbourStep(draft, current, 1)
     })
   }, [draft, probe])
 
   const back = useCallback(() => {
-    setStep(current => neighbourOf(draft, current, -1))
+    setStep(current => neighbourStep(draft, current, -1))
   }, [draft])
 
   const testConnection = useCallback(() => {
@@ -212,7 +207,7 @@ export function useOnboarding(options: OnboardingOptions = {}): OnboardingContro
   const organize = useCallback(() => {
     if (draft.workspace !== 'org' || draft.orgChoice === 'skip') {
       setNotice(draft.workspace === 'local' ? 'Your personal workspace it is.' : 'You can join an organization later from this page.')
-      setStep(neighbourOf(draft, 'org', 1))
+      setStep(neighbourStep(draft, 'org', 1))
       return
     }
     setBusy(true)

@@ -252,14 +252,6 @@ export function verificationTone(outcome: string | undefined): 'ok' | 'stop' | '
   return 'info'
 }
 
-/** One-line summary of an event for the flowchart node body. */
-export function eventSummary(event: RebarTraceEvent): string {
-  const verdict = String(event.verdict ?? '')
-  const extra = String(event.proposal ?? event.text ?? event.reason ?? event.detail ?? event.note ?? '')
-  if (extra === '') return verdict
-  return `${verdict}${verdict === '' ? '' : ' - '}${extra}`.trim()
-}
-
 const HEADING = 'How I decided your last message:'
 const NUMBERED = /^\s*(\d+)\.\s+([a-z][a-z-]*)(?::\s*(.*))?$/
 

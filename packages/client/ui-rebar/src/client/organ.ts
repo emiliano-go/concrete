@@ -23,7 +23,6 @@ import { orgScopeHeaders } from './orgScope.ts'
  * those paths go and the dashboard works over http, https and the tunnel alike.
  */
 export const ORGAN_ORIGIN = ''
-const ORGAN = ORGAN_ORIGIN
 /** Marks requests from the loopback dashboard; never an auth secret alone. */
 export const ORGAN_UI_HEADERS = { 'X-Rebar-UI': '1' } as const
 
@@ -70,7 +69,7 @@ function patience(given?: AbortSignal): AbortSignal | undefined {
 async function readBody(signal?: AbortSignal): Promise<{ readonly tools?: Record<string, unknown> }> {
   const timer = patience(signal)
   const response = await fetch(
-    `${ORGAN}/v1/rebar/records`,
+    `${ORGAN_ORIGIN}/v1/rebar/records`,
     timer === undefined ? { headers: organHeaders() } : { signal: timer, headers: organHeaders() },
   )
   if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
@@ -215,7 +214,7 @@ function capabilityOf(value: unknown): OrganCapability | null {
 export async function readCapabilities(signal?: AbortSignal): Promise<readonly OrganCapability[]> {
   const timer = patience(signal)
   const response = await fetch(
-    `${ORGAN}/v1/rebar/capabilities`,
+    `${ORGAN_ORIGIN}/v1/rebar/capabilities`,
     timer === undefined ? { headers: organHeaders() } : { signal: timer, headers: organHeaders() },
   )
   if (!response.ok) throw new Error(`the organ answered http ${response.status}`)
@@ -319,7 +318,7 @@ function memoryItemOf(value: unknown): OrganMemoryItem | null {
 export async function readMemory(signal?: AbortSignal): Promise<readonly OrganMemory[]> {
   const timer = patience(signal)
   const response = await fetch(
-    `${ORGAN}/v1/rebar/memory`,
+    `${ORGAN_ORIGIN}/v1/rebar/memory`,
     timer === undefined ? { headers: organHeaders() } : { signal: timer, headers: organHeaders() },
   )
   if (!response.ok) throw new Error(`the organ answered http ${response.status}`)

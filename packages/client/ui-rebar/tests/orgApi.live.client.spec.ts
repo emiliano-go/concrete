@@ -93,7 +93,7 @@ describe.skipIf(!AVAILABLE)('the organization client against a live engine', () 
       cwd: REBAR_HOME,
       env: {
         ...process.env,
-        TMPDIR: process.env.TMPDIR ?? '/data/agent-work/tmp',
+        TMPDIR: tmpdir(),
         REBAR_DATA_ROOT: dataRoot,
         REBAR_API_PORT: String(port),
         REBAR_API_KEYS: JSON.stringify({ 'tok-a': 'alice', 'tok-b': 'bob', 'tok-c': 'carol' }),

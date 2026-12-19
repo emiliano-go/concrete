@@ -80,7 +80,7 @@ The shipped row in `packages/bundle/web-app/cordis.patch.yml` is the whole mount
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The package has two halves. The Host half (`src/index.ts`) observes `llm/stream` and computes a `[rebar-session:<id>]` marker for calls on the `rebar` provider; the listener is side-effect free today, because a prepared call is frozen and the runtime does not yet expose request-scoped header preparation, so the marker is computed and discarded. The same half registers `/v1/rebar` as an anonymous prefix route that forwards dashboard requests to the engine origin, relays the answer, and turns an unreachable or silent engine into a `502` JSON body instead of a request that never settles.
+The package has two halves. The Host half (`src/index.ts`) adds the Session id header (`X-Session-Id`) to calls on the `rebar` provider through the `llm-pi-ai/request-headers` waterfall, so the engine keeps one turn log per conversation instead of hashing the first user turn. The same half registers `/v1/rebar` as an anonymous prefix route that forwards dashboard requests to the engine origin, relays the answer, and turns an unreachable or silent engine into a `502` JSON body instead of a request that never settles.
 
 The browser half (`src/client/index.ts`) registers slots rather than pages of its own logic: the reasoning body renders the trace, each math and code tool gets a typed row, `diagram` and `mermaid` fences render as diagrams, the gate chip rides the Turn footer, the auto-web switch and tool palette sit in the composer, and the Dashboard occupies a main panel with its sidebar entry and hash routing. The Dashboard pages (`Pages*.tsx`) read Host surfaces directly through the remotes and the organ proxy; a page never asks a model anything.
 
@@ -131,7 +131,6 @@ These limits are current package constraints, not a task backlog.
 - **The tool palette trails the registry** — `src/client/tools.ts` mirrors 15 of the 27 record tools declared in `tools_registry.json`, so newer archives have no ready-made sample until each phrase is verified against the running model.
 - **Dashboard pages need the local engine** — every page reads through `/v1/rebar`, so an engine that is down or silent shows the proxy's `502` and no data.
 - **Organization management needs an engine that serves it** — the contract above is expected, not implemented by this package; without it the page explains the state and keeps the records identity.
-- **The Session stamp is observe-only** — the `llm/stream` listener computes the marker and discards it; header-level stamping waits for a runtime seam that exposes request-scoped header preparation to plugins.
 - **Web platform only** — the client declaration is `platform: web`; a non-browser client has no slot surface for these registrations.
 
 <a id="dev-note"></a>
