@@ -18,14 +18,13 @@ vi.mock('mermaid', () => ({
 
 /** The props the fence reads, without the slot machinery around them. */
 function fence(props: { lang: string; code: string; streaming?: boolean }): React.ReactElement {
-  return (
-    <MermaidFence {...({
-      lang: props.lang,
-      code: props.code,
-      streaming: props.streaming ?? false,
-      children: <pre data-testid="source">{props.code}</pre>,
-    } as never)} />
-  )
+  const passed = {
+    lang: props.lang,
+    code: props.code,
+    streaming: props.streaming ?? false,
+    children: <pre data-testid="source">{props.code}</pre>,
+  } as unknown as React.ComponentProps<typeof MermaidFence>
+  return <MermaidFence {...passed} />
 }
 
 beforeEach(() => {
