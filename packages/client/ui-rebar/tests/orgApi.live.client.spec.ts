@@ -96,7 +96,7 @@ describe.skipIf(!AVAILABLE)('the organization client against a live engine', () 
         TMPDIR: process.env.TMPDIR ?? '/data/agent-work/tmp',
         REBAR_DATA_ROOT: dataRoot,
         REBAR_API_PORT: String(port),
-        REBAR_API_KEYS: JSON.stringify({ 'tok-a': 'alice', 'tok-b': 'bob' }),
+        REBAR_API_KEYS: JSON.stringify({ 'tok-a': 'alice', 'tok-b': 'bob', 'tok-c': 'carol' }),
         REBAR_ADMIN_USERS: 'alice',
         REBAR_MCP_HOME: MCP_HOME,
         REBAR_TOTEM: '0',
@@ -222,5 +222,58 @@ describe.skipIf(!AVAILABLE)('the organization client against a live engine', () 
     token = 'tok-a'
     await removeMember('acme-corp', 'bob')
     expect((await listMembers('acme-corp')).map(row => row.user)).toEqual(['alice'])
+  })
+
+  it('shows a viewer the organisation but refuses every change', async () => {
+    token = 'tok-a'
+    const made = await createOrg('Viewer Org')
+    expect(made.id).toBe('viewer-org')
+    const added = await fetch(`${apiOrigin}/v1/rebar/orgs/viewer-org/members`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer tok-a' },
+      body: JSON.stringify({ user: 'carol', role: 'viewer' }),
+    })
+    expect(added.ok).toBe(true)
+
+    token = 'tok-c'
+    await selectOrg('viewer-org')
+    expect((await listOrgs()).map(row => row.id)).toContain('viewer-org')
+    const roster = await listMembers('viewer-org')
+    expect(roster.find(row => row.user === 'carol')?.role).toBe('viewer')
+    // reading the shared workspace and its settings is what a viewer is for
+    await expect(loadOrgSettings('viewer-org')).resolves.toBeTruthy()
+    const shared = await (await fetch(`${apiOrigin}/v1/rebar/records`, {
+      headers: orgScopeHeaders(),
+    })).json() as { user?: string }
+    expect(shared.user).toBe('org-viewer-org')
+    // every change is refused, and the refusals say why
+    const settings = await loadOrgSettings('viewer-org')
+    await expect(saveOrgSettings('viewer-org', {
+      attentionWindow: settings.attentionWindow,
+      documentWindow: settings.documentWindow,
+      caps: settings.caps,
+    }, settings)).rejects.toMatchObject({ kind: 'forbidden' })
+    await expect(inviteMember('viewer-org', 'dave@example.com', 'member'))
+      .rejects.toMatchObject({ kind: 'forbidden' })
+    await expect(changeMemberRole('viewer-org', 'carol', 'admin'))
+      .rejects.toMatchObject({ kind: 'forbidden' })
+    await expect(removeMember('viewer-org', 'carol'))
+      .rejects.toMatchObject({ kind: 'forbidden' })
+    const turn = await fetch(`${apiOrigin}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...orgScopeHeaders() },
+      body: JSON.stringify({ model: 'rebar', messages: [{ role: 'user', content: 'hello' }] }),
+    })
+    expect(turn.status).toBe(403)
+
+    // once removed, the shared workspace is closed to her next request
+    token = 'tok-a'
+    await removeMember('viewer-org', 'carol')
+    token = 'tok-c'
+    expect((await listOrgs()).map(row => row.id)).not.toContain('viewer-org')
+    const after = await fetch(`${apiOrigin}/v1/rebar/records`, {
+      headers: orgScopeHeaders(),
+    })
+    expect(after.status).toBe(403)
   })
 })

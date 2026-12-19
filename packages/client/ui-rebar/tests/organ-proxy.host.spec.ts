@@ -295,6 +295,44 @@ describe('the organ proxy', () => {
     }
   })
 
+  it('never forwards dashboard credentials, and keeps the org scope header', async () => {
+    const seen: Array<Record<string, unknown>> = []
+    const upstream = createServer((req, res) => {
+      seen.push(req.headers)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{"ok":true}')
+    })
+    engines.push(upstream)
+    upstream.listen(0, '127.0.0.1')
+    await once(upstream, 'listening')
+    vi.stubEnv(ORGAN_ORIGIN_ENV,
+      `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`)
+    vi.stubEnv(PROXY_TOKEN_ENV, 'proxy-secret')
+    const { ctx, origin } = await dashboard()
+    try {
+      const response = await fetch(`${origin}${ORGAN_ROUTE}/records`, {
+        headers: {
+          [CF_ACCESS_EMAIL_HEADER]: 'ana@example.com',
+          cookie: 'dashboard-session=1',
+          'cf-access-jwt-assertion': 'a-dashboard-only-token',
+          'x-rebar-user': 'mallory',
+          'x-rebar-proxy-token': 'guessed',
+          'X-Rebar-Org': 'acme',
+        },
+      })
+      expect(response.status).toBe(200)
+      const sent = seen[0] ?? {}
+      expect(sent['cookie']).toBeUndefined()
+      expect(sent['cf-access-jwt-assertion']).toBeUndefined()
+      expect(sent['x-rebar-user']).toBe('ana')
+      expect(sent['x-rebar-proxy-token']).toBe('proxy-secret')
+      // the workspace is a request, not an identity: the engine checks it
+      expect(sent['x-rebar-org']).toBe('acme')
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('refuses a request with no Access identity when a proxy token is configured', async () => {
     const seen: Seen[] = []
     const upstream = await engine((request, res) => {
