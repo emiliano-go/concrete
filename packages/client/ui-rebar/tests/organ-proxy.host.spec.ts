@@ -9,10 +9,9 @@ import { connect } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { Context } from '@deepseek-ai/cordis'
 import WebServer from '@deepseek-ai/dsh-host-webserver'
-import { LlmRuntime } from '@deepseek-ai/dsh-llm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  apply, CF_ACCESS_EMAIL_HEADER, dashboardUser, DEFAULT_ORGAN_ORIGIN, inject, MAX_PROXY_BODY,
+  apply, CF_ACCESS_EMAIL_HEADER, dashboardUser, DEFAULT_ORGAN_ORIGIN, MAX_PROXY_BODY,
   organOrigin, ORGAN_ORIGIN_ENV, ORGAN_ROUTE, ORGAN_TIMEOUT_MS, PROXY_TOKEN_ENV,
 } from '../src/index.ts'
 
@@ -61,12 +60,11 @@ async function engine(onRequest: (seen: Seen, res: import('node:http').ServerRes
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 }
 
-/** Mount the host half over a real WebServer and the LLM runtime it injects. */
+/** Mount the host half over a real WebServer. */
 async function dashboard(): Promise<{ ctx: Context; origin: string }> {
   const ctx = new Context()
   await ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 })
-  await ctx.plugin(LlmRuntime)
-  await ctx.plugin({ inject, apply })
+  await ctx.plugin({ apply })
   return { ctx, origin: ctx.webServer.getOrigin() }
 }
 
@@ -528,7 +526,7 @@ describe('the organ proxy', () => {
     })
     try {
       expect(answer.split('\r\n')[0]).toContain('502')
-      expect(answer).toContain('timeout')
+      expect(answer).toContain('"reason":"timeout"')
       expect(Date.now() - started).toBeLessThan(ORGAN_TIMEOUT_MS * 3)
     } finally {
       await ctx.fiber.dispose()

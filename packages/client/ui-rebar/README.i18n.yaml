@@ -21,11 +21,14 @@
   en: 48106bac74e2d3b7
   zh: 79597e82dfe7cf72
 /deepseek-ai-dsh-client-ui-rebar/use-this-package/minimal-configuration:
-  en: 71064a235681ff4b
-  zh: c0560ef5ac86c767
+  en: ce3c2a048699f50a
+  zh: 5f1e4e7926840c74
+/deepseek-ai-dsh-client-ui-rebar/use-this-package/organization-api-contract:
+  en: 39b19f52b4355da4
+  zh: a7b5840fc28ea0e7
 /deepseek-ai-dsh-client-ui-rebar/understand-the-implementation:
-  en: 1cd84f0da59d0686
-  zh: 90a3f9772723943a
+  en: a37520f693dc2ef3
+  zh: 9f0a8a3dd1a940d8
 /deepseek-ai-dsh-client-ui-rebar/further-exploration:
   en: 74b26e69180bf2f2
   zh: fed1125903e5185a
@@ -36,8 +39,8 @@
   en: ca75c51c89c2c9b0
   zh: 47e8697f40a65eaa
 /deepseek-ai-dsh-client-ui-rebar/known-limitations-and-deferred-work:
-  en: d0203a16830671f4
-  zh: 83c66609971050ca
+  en: ad3f9ced0e29d8d6
+  zh: 57bca128e7e97ac8
 /deepseek-ai-dsh-client-ui-rebar/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 8ec3e73528ddb1a6

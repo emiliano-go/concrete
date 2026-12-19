@@ -1,150 +1,75 @@
-/** The host half stamps every REBAR call with its Session, so one conversation keeps one thread. */
+/** The host half stamps every REBAR call with its Session header, so one conversation keeps one thread. */
 import { Context } from '@deepseek-ai/cordis'
-import { LlmAdapter, LlmRuntime, type ContentBlock, type GenerateOptions, type Message, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { PiAiRequestHeaderContext } from '@deepseek-ai/dsh-llm-pi-ai'
 import { describe, expect, it } from 'vitest'
-import { apply, inject, REBAR_PROVIDER, stampSession } from '../src/index.ts'
+import { apply, REBAR_PROVIDER, SESSION_HEADER } from '../src/index.ts'
 
-/** An adapter that records the request it was handed and answers nothing. */
-class RecordingAdapter extends LlmAdapter {
-  readonly seen: GenerateOptions[] = []
-
-  override async * stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
-    this.seen.push(options)
+/** Routing metadata of one prepared call, as the header waterfall receives it. */
+function request(overrides: Partial<PiAiRequestHeaderContext> = {}): PiAiRequestHeaderContext {
+  return {
+    provider: overrides.provider ?? REBAR_PROVIDER,
+    model: overrides.model ?? 'rebar',
+    baseURL: overrides.baseURL ?? 'http://127.0.0.1:8791/v1',
+    sessionId: overrides.sessionId ?? ('session-abc' as NonNullable<PiAiRequestHeaderContext['sessionId']>),
   }
 }
 
-async function mounted() {
+/** The plugin mounted on a bare context; the proxy half waits for a web server. */
+async function mounted(): Promise<Context> {
   const ctx = new Context()
-  await ctx.plugin(LlmRuntime)
-  const adapter = new RecordingAdapter()
-  ctx.llm.registerAdapter([REBAR_PROVIDER], adapter)
-  await ctx.plugin({ inject, apply })
-  return { ctx, adapter }
+  await ctx.plugin({ apply })
+  return ctx
 }
 
-/** One text block. */
-function text(value: string): ContentBlock[] {
-  return [{ type: 'text', text: value }]
+/** Run the header waterfall as the pi-ai adapter does, and return the headers it produced. */
+function stamped(
+  ctx: Context,
+  options: PiAiRequestHeaderContext,
+  headers: Headers = new Headers(),
+): Headers {
+  return ctx.waterfall('llm-pi-ai/request-headers', options, headers, () => headers)
 }
 
-/** A committed system-prompt message, the shape a session's derived history carries. */
-function system(value: string): Message {
-  return {
-    id: 'm-system', role: 'system', content: text(value),
-    source: { kind: 'system-prompt', sections: [], reset: true },
-  } as unknown as Message
-}
-
-/** A committed user message. */
-function user(value: string): Message {
-  return { id: 'm-user', role: 'user', content: text(value), source: { kind: 'user' } } as unknown as Message
-}
-
-function request(overrides: Partial<GenerateOptions> = {}): GenerateOptions {
-  return {
-    provider: REBAR_PROVIDER,
-    model: 'rebar',
-    messages: [system('system prompt'), user('the second one')],
-    sessionId: 'session-abc' as GenerateOptions['sessionId'],
-    ...overrides,
-  } as GenerateOptions
-}
-
-/** Rendered text of a message's content: every text block in order, as a provider shows it. */
-function renderedText(content: unknown): string | undefined {
-  if (!Array.isArray(content)) return undefined
-  const texts: string[] = []
-  for (const block of content as ContentBlock[]) {
-    if (block.type === 'text') texts.push(block.text)
-  }
-  return texts.length === 0 ? undefined : texts.join('')
-}
-
-/** Deep-freeze a value and everything under it, the way a prepared call is frozen. */
-function deepFreeze<T>(value: T): T {
-  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value)
-    for (const nested of Object.values(value as Record<string, unknown>)) deepFreeze(nested)
-  }
-  return value
-}
-
-async function drain(ctx: Context, options: GenerateOptions): Promise<void> {
-  for await (const _chunk of ctx.llm.stream(options)) { /* drain */ }
-}
-
-describe('REBAR session stamp', () => {
-  it('stamps a copy of the request the engine reads, without touching the dispatched one', async () => {
-    const original = request()
-    const stamped = stampSession(original)
-    expect(renderedText(stamped.messages[0]?.content)).toBe('system prompt\n[rebar-session:session-abc]')
-    expect(renderedText(stamped.messages[1]?.content)).toBe('the second one')
-    expect(renderedText(original.messages[0]?.content)).toBe('system prompt')
-    expect(stamped).not.toBe(original)
-  })
-
-  it('never throws on a deep-frozen request and leaves it untouched', async () => {
-    // Regression: writing `options.messages` in place threw
-    // "Cannot assign to read only property 'messages' of object '#<Object>'"
-    // on a prepared, frozen call, which failed the whole turn in the app.
-    const { ctx, adapter } = await mounted()
+describe('REBAR session header', () => {
+  it('names the Session on a REBAR call and keeps the headers already there', async () => {
+    const ctx = await mounted()
     try {
-      const original = request()
-      const before = renderedText(original.messages[0]?.content)
-      const frozen = deepFreeze(original)
-      expect(Object.isFrozen(frozen)).toBe(true)
-      await expect(drain(ctx, frozen)).resolves.toBeUndefined()
-      expect(renderedText(adapter.seen[0]?.messages[0]?.content)).toBe(before)
+      const headers = new Headers({ 'x-tenant': 'acme' })
+      const result = stamped(ctx, request(), headers)
+      expect(result.get(SESSION_HEADER)).toBe('session-abc')
+      expect(result.get('x-tenant')).toBe('acme')
     } finally {
       await ctx.fiber.dispose()
     }
   })
 
-  it('leaves a request with no Session untouched', async () => {
-    const { ctx, adapter } = await mounted()
+  it('replaces a stale Session header with the one this call carries', async () => {
+    const ctx = await mounted()
     try {
-      const unstamped = { ...request() }
-      delete (unstamped as { sessionId?: unknown }).sessionId
-      await drain(ctx, unstamped)
-      expect(renderedText(adapter.seen[0]?.messages[0]?.content)).toBe('system prompt')
+      const headers = new Headers({ [SESSION_HEADER]: 'an-older-session' })
+      expect(stamped(ctx, request(), headers).get(SESSION_HEADER)).toBe('session-abc')
     } finally {
       await ctx.fiber.dispose()
     }
   })
 
-  it('never stamps a request twice', async () => {
-    const { ctx } = await mounted()
+  it('leaves another provider and a Session-less call alone', async () => {
+    const ctx = await mounted()
     try {
-      const already = request({ messages: [system('system prompt\n[rebar-session:session-abc]')] })
-      const stamped = stampSession(already)
-      expect(stamped).toBe(already)
+      expect(stamped(ctx, request({ provider: 'deepseek' })).has(SESSION_HEADER)).toBe(false)
+      const withoutSession = { ...request() }
+      delete (withoutSession as { sessionId?: unknown }).sessionId
+      expect(stamped(ctx, withoutSession).has(SESSION_HEADER)).toBe(false)
     } finally {
       await ctx.fiber.dispose()
     }
   })
 
-  it('gives a request without a system message a one-line one', async () => {
-    const { ctx } = await mounted()
-    try {
-      const stamped = stampSession(request({ messages: [user('add milk to my list')] }))
-      expect(stamped.messages).toHaveLength(2)
-      expect(stamped.messages[0]?.role).toBe('system')
-      expect(renderedText(stamped.messages[0]?.content)).toBe('[rebar-session:session-abc]')
-      expect(renderedText(stamped.messages[1]?.content)).toBe('add milk to my list')
-    } finally {
-      await ctx.fiber.dispose()
-    }
-  })
-
-  it('leaves a tool-envelope-only request alone', async () => {
-    const { ctx } = await mounted()
-    try {
-      const envelope = request({ messages: [{ type: 'tool_result', content: 'ok' } as never] })
-      const stamped = stampSession(envelope)
-      expect(stamped).toBe(envelope)
-      await drain(ctx, envelope)
-    } finally {
-      await ctx.fiber.dispose()
-    }
+  it('stops stamping when the plugin fiber is disposed', async () => {
+    const ctx = new Context()
+    const fiber = await ctx.plugin({ apply })
+    await fiber.dispose()
+    expect(stamped(ctx, request()).has(SESSION_HEADER)).toBe(false)
+    await ctx.fiber.dispose()
   })
 })

@@ -25,27 +25,8 @@ export function title(text: string): string {
 export function words(key: string): string {
   return key
     .split('_')
-    .filter((part) => part !== '')
-    .map((part) => title(part))
-    .join(' ')
-}
-
-/** Words that stay lowercase inside a title. */
-const SMALL = ['a', 'an', 'and', 'at', 'for', 'in', 'of', 'on', 'or', 'the', 'to']
-
-/**
- * A heading in title case, with the small words left alone.
- * @param text - the heading.
- * @returns something like `People and Work`.
- */
-export function titleCase(text: string): string {
-  return text
-    .split(' ')
-    .map((word, index) => {
-      const lower = word.toLowerCase()
-      if (index > 0 && SMALL.includes(lower)) return lower
-      return title(word)
-    })
+    .filter(part => part !== '')
+    .map(part => title(part))
     .join(' ')
 }
 

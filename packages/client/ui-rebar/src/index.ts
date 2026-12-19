@@ -6,27 +6,23 @@
  * no stamp it can only hash the first user message, so two sessions whose
  * first turns read alike would share one thread.
  *
- * The stamp is applied by the `llm/stream` waterfall listener, which sees each
- * request before the provider adapter renders it: a provider row's headers are
- * static, and pi-ai's per-call headers cannot see the Session. The browser half
+ * The stamp is applied by the `llm-pi-ai/request-headers` waterfall listener,
+ * which prepares each inference call's headers: a provider row's headers are
+ * static, so this is the one seam that sees the Session. The browser half
  * (src/client) owns the rest.
  * @module @deepseek-ai/dsh-client-ui-rebar
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { ContentBlock, GenerateOptions, RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm'
-import type {} from '@deepseek-ai/dsh-llm'
+import type { PiAiRequestHeaderContext } from '@deepseek-ai/dsh-llm-pi-ai'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
 
 /** The local engine route this plugin stamps. */
 export const REBAR_PROVIDER = 'rebar'
 
-/** The system section that carries the session stamp; the engine reads it as metadata, not a request. */
-export const SESSION_MARK = '[rebar-session:'
-
-/** Services the stamp needs; a composition without the LLM runtime skips it. */
-export const inject = ['llm']
+/** The header the engine reads the Session from, in preference to hashing the first turn. */
+export const SESSION_HEADER = 'x-session-id'
 
 /** The same-origin prefix the browser half calls; the host half answers it from the engine. */
 export const ORGAN_ROUTE = '/v1/rebar'
@@ -58,6 +54,14 @@ export const MAX_PROXY_BODY = 8 * 1024 * 1024
 
 /** How long the proxy waits for the dashboard's request body before giving up on it. */
 export const MAX_BODY_READ_MS = ORGAN_TIMEOUT_MS
+
+/** A wait the proxy itself ended, as opposed to an engine that never answered. */
+class ProxyTimeout extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ProxyTimeout'
+  }
+}
 
 /**
  * Headers that belong to one connection and must not be copied to the other.
@@ -181,7 +185,7 @@ async function readBody(
       // Stop reading but leave the socket able to carry the answer: the
       // handler refuses the request and then closes the connection.
       req.pause()
-      reject(new Error('request body read timed out'))
+      reject(new ProxyTimeout('request body read timed out'))
     }, timeoutMs)
     req.on('data', onData)
     req.once('end', onEnd)
@@ -308,8 +312,7 @@ export async function proxyOrgan(
     res.writeHead(upstream.status, relayed)
     res.end(payload)
   } catch (error) {
-    const timedOut = controller.signal.aborted
-      || (error instanceof Error && /timed out/.test(error.message))
+    const timedOut = controller.signal.aborted || error instanceof ProxyTimeout
     if (timedOut) res.setHeader('connection', 'close')
     // The engine origin is deployment detail: a dashboard visitor learns
     // whether the engine answered, never where it lives.
@@ -324,79 +327,27 @@ export async function proxyOrgan(
   }
 }
 
-/** Tool-call and tool-result frames the engine handles as envelope, not request. */
-const ENVELOPE_TYPES: ReadonlySet<string> = new Set(['tool_call', 'tool_result'])
-
-function frameType(message: RequestMessage): string | undefined {
-  const type = (message as { type?: unknown }).type
-  return typeof type === 'string' ? type : undefined
-}
-
-function isEnvelope(message: RequestMessage): boolean {
-  const type = frameType(message)
-  return type !== undefined && ENVELOPE_TYPES.has(type)
-}
-
-/** The rendered text of a message's content: every text block in order, or undefined for none. */
-function plainText(content: unknown): string | undefined {
-  if (!Array.isArray(content)) return undefined
-  const texts: string[] = []
-  for (const block of content as readonly ContentBlock[]) {
-    if (block.type === 'text') texts.push(block.text)
-  }
-  return texts.length === 0 ? undefined : texts.join('')
-}
-
 /**
- * Add the Session stamp to a request.
+ * Add the Session header to a REBAR inference request.
  *
- * Appended to the leading system message, where a provider renders it last; a
- * request with no system message gains a short one. An envelope-only request
- * (tool traffic) and an already-stamped request come back unchanged, so the
- * listener never rewrites a request twice.
- * @param options - the request about to reach its provider adapter.
- * @returns the same request, or a copy carrying the stamp.
+ * Only the `rebar` provider is stamped, and only a call that carries a
+ * Session: another provider's header is not this plugin's to name, and a
+ * Session-less call has nothing to stamp.
+ * @param request - immutable routing metadata of the prepared call.
+ * @param headers - request-owned headers, edited in place.
  */
-export function stampSession(options: GenerateOptions): GenerateOptions {
-  if (options.provider !== REBAR_PROVIDER || options.sessionId === undefined) return options
-  const marker = `${SESSION_MARK}${String(options.sessionId)}]`
-  const messages = options.messages
-  // A message's content is a block list on every derived message; a raw
-  // string belongs to hand-built one-shots, which are stamped as a block.
-  const first = messages[0] as (RequestMessage & { content?: unknown }) | undefined
-  const firstText = first === undefined ? undefined : plainText(first.content)
-  // An already-stamped request is passed through untouched, even though it
-  // would otherwise take the same branch below.
-  if (first !== undefined && firstText !== undefined && firstText.includes(SESSION_MARK)) return options
-  if (first !== undefined && frameType(first) === undefined && first.role === 'system'
-    && firstText !== undefined) {
-    const content: unknown[] = [
-      ...(first.content as readonly unknown[]),
-      { type: 'text', text: `${firstText.endsWith('\n') ? '' : '\n'}${marker}` },
-    ]
-    const stampedFirst = { ...first, content } as unknown as RequestMessage
-    return { ...options, messages: [stampedFirst, ...messages.slice(1)] }
-  }
-  if (messages.length > 0 && messages.every(isEnvelope)) return options
-  const system = { role: 'system', content: [{ type: 'text', text: marker }] } as unknown as RequestMessage
-  return { ...options, messages: [system, ...messages] }
+export function stampSession(request: PiAiRequestHeaderContext, headers: Headers): void {
+  if (request.provider !== REBAR_PROVIDER || request.sessionId === undefined) return
+  headers.set(SESSION_HEADER, String(request.sessionId))
 }
 
 /**
  * Stamp every REBAR call with its Session.
  *
- * This is the development recorder: it writes nothing into the request (a
- * prepared call is deep-frozen and assigning to it throws
- * `Cannot assign to read only property 'messages'`), so it cannot change an
- * answer and cannot fail a turn.
- *
- * Where the stamp actually changes the engine's behaviour is `rebar_api.py`,
- * which reads the Session from the request headers and from the trailing
- * `[rebar-session:...]` marker; the runtime's transport headers are built from
- * the options a listener sees, so a deployment that needs header stamping adds
- * it here once the runtime exposes request-scoped header preparation to
- * plugins. Keeping this listener side-effect free is what lets the app run
- * while that seam is designed.
+ * The engine reads `X-Session-Id` before falling back to hashing the first
+ * user turn, so the header is what keeps two Sessions with alike first turns
+ * apart. A listener may edit only the request-owned headers and must not
+ * retain them; `next` continues preparation through the remaining listeners.
  * @param ctx - plugin scope owning the listener registration.
  */
 export function apply(ctx: Context): void {
@@ -410,12 +361,8 @@ export function apply(ctx: Context): void {
     }
     webCtx.effect(() => webCtx.webServer.register(route), 'ui-rebar: /v1/rebar proxy')
   })
-  ctx.inject(['llm'], (llmCtx) => {
-    llmCtx.effect(() => llmCtx.on('llm/stream', function (options: GenerateOptions, next: () => AsyncIterable<StreamChunk>) {
-      // Observe only: the stamp is computed and discarded, no request field is
-      // written, so a frozen prepared call cannot make this listener throw.
-      void stampSession(options)
-      return next()
-    }), 'ui-rebar: session stamp')
-  })
+  ctx.effect(() => ctx.on('llm-pi-ai/request-headers', (request, headers, next) => {
+    stampSession(request, headers)
+    return next()
+  }), 'ui-rebar: Session header')
 }

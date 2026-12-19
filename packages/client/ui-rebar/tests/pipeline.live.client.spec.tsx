@@ -78,7 +78,7 @@ describe.skipIf(!AVAILABLE)('the pipeline builder against a live engine', () => 
       cwd: REBAR_HOME,
       env: {
         ...process.env,
-        TMPDIR: process.env.TMPDIR ?? '/data/agent-work/tmp',
+        TMPDIR: tmpdir(),
         REBAR_DATA_ROOT: dataRoot,
         REBAR_API_PORT: String(port),
         REBAR_API_KEY: KEY,

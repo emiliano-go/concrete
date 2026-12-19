@@ -138,7 +138,8 @@ export function pluginRows(value: unknown): readonly unknown[] {
   return kept.length === 0 ? rows : kept
 }
 
-/** What a page knows about one surface. */export interface SourceState {
+/** What a page knows about one surface. */
+export interface SourceState {
   readonly rows: readonly unknown[]
   readonly status: 'waiting' | 'loading' | 'ready' | 'error'
   readonly reason: string

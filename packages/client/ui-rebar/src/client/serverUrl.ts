@@ -130,12 +130,3 @@ export function applyServerUrl(): void {
   }
   configureOrgApi(serverEndpoints(origin))
 }
-
-/**
- * Whether an address is the server this page was served from.
- * @param url - an origin, or empty for the same-origin default.
- * @returns true when requests to it are same-origin.
- */
-export function isSameServer(url: string): boolean {
-  return url === '' || url === currentOrigin()
-}
