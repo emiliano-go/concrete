@@ -17,6 +17,7 @@ import {
   type OrgIdentity,
   type OrgSummary,
 } from './orgApi.ts'
+import { applyServerUrl } from './serverUrl.ts'
 
 /** What the frame knows about the workspace, and the writes it may make. */
 export interface OrgController {
@@ -49,6 +50,9 @@ export function useOrgIdentity(): OrgController {
   useEffect(() => {
     const controller = new AbortController()
     let live = true
+    // A server chosen in an earlier session is applied before the first read,
+    // so identity and organisations come from the server the reader meant.
+    applyServerUrl()
     setStatus('loading')
     setError('')
     void loadIdentity(controller.signal).then(

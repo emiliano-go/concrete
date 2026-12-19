@@ -143,6 +143,53 @@ describe('the organ proxy', () => {
     }
   })
 
+  it('forwards the profile write and the sign-in redirect the wizard uses', async () => {
+    const seen: Seen[] = []
+    const upstream = await engine((request, res) => {
+      seen.push(request)
+      if (request.url === '/v1/rebar/auth/oidc/login') {
+        res.writeHead(302, { location: 'https://idp.example/login' })
+        res.end()
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end('{"ok":true,"profile":{"id":"ana"}}')
+    })
+    vi.stubEnv(ORGAN_ORIGIN_ENV, upstream)
+    const { ctx, origin } = await dashboard()
+    try {
+      const saved = await fetch(`${origin}${ORGAN_ROUTE}/me/profile`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{"display_name":"Ana Lima"}',
+      })
+      expect(saved.status).toBe(200)
+      const login = await fetch(`${origin}${ORGAN_ROUTE}/auth/oidc/login`, { redirect: 'manual' })
+      expect(login.status).toBe(302)
+      expect(login.headers.get('location')).toBe('https://idp.example/login')
+      expect(seen).toEqual([
+        {
+          method: 'POST',
+          url: '/v1/rebar/me/profile',
+          ui: '1',
+          user: undefined,
+          proxyToken: undefined,
+          body: '{"display_name":"Ana Lima"}',
+        },
+        {
+          method: 'GET',
+          url: '/v1/rebar/auth/oidc/login',
+          ui: '1',
+          user: undefined,
+          proxyToken: undefined,
+          body: '',
+        },
+      ])
+    } finally {
+      await ctx.fiber.dispose()
+    }
+  })
+
   it('forwards the workspace header the dashboard selected', async () => {
     const headers: Array<Record<string, unknown>> = []
     const upstream = createServer((req, res) => {

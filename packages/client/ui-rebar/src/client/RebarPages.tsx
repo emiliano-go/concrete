@@ -5,7 +5,7 @@
  * than covering the frame. Every page is reachable by hash, so a link can be
  * shared and the back button does what it says.
  */
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { closePage, enterPages, exitPages, openPage, useRebarRoute, type RebarRoute } from './pagesRoute.ts'
 import { PagesTracked, PagesTrackedTool } from './PagesTracked.tsx'
@@ -15,6 +15,14 @@ import { PagesMath } from './PagesMath.tsx'
 import { codeTool } from './codeTools.ts'
 import { mathTool } from './mathTools.ts'
 import { DASHBOARD_MODULES } from './dashboardModules.tsx'
+import { OnboardingWizard } from './OnboardingWizard.tsx'
+import {
+  autoOpened,
+  markAutoOpened,
+  readDone,
+  readSkipped,
+  shouldAutoOpen,
+} from './onboarding.ts'
 import { PagesOrg } from './PagesOrg.tsx'
 import { useOrgIdentity } from './useOrg.ts'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher.tsx'
@@ -71,9 +79,24 @@ function CodePage({ name }: { readonly name: string }) {
 function Layer({ route }: { route: RebarRoute }) {
   const body = useRef<HTMLDivElement | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
+  const closeOnboarding = useCallback(() => { openPage({ kind: 'hub' }) }, [])
   // The identity is read once here and shared by the chrome switcher and the
   // organization page, so a switch made in one is the switch the other sees.
   const org = useOrgIdentity()
+  // The automatic open happens once per tab: a reader who chose "Later" is
+  // not asked again on every page change, and a finished setup never reopens.
+  const autoOpenChecked = useRef(false)
+  useEffect(() => {
+    if (autoOpenChecked.current || org.status !== 'ready') return
+    autoOpenChecked.current = true
+    if (!shouldAutoOpen(org.identity?.onboarding ?? null, route.kind, {
+      skipped: readSkipped(),
+      done: readDone(),
+      opened: autoOpened(),
+    })) return
+    markAutoOpened()
+    openPage({ kind: 'onboarding' })
+  }, [org.status, org.identity, route.kind])
 
   // Entering the layer replaces the chat and collapses the sidebar to its
   // rail; leaving restores the sidebar exactly as it was found.
@@ -139,6 +162,12 @@ function Layer({ route }: { route: RebarRoute }) {
           return <Page key={module.id} />
         })}
         {route.kind === 'org' ? <PagesOrg org={org} /> : null}
+        {route.kind === 'onboarding' ? (
+          <OnboardingWizard
+            onClose={closeOnboarding}
+            onFinished={org.reload}
+          />
+        ) : null}
         {route.kind === 'capabilities' ? <PagesCapabilities /> : null}
         {route.kind === 'tracked' ? <PagesTracked /> : null}
         {route.kind === 'tool' ? <PagesTrackedTool tool={route.tool} /> : null}

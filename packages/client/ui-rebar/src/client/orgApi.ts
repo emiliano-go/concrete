@@ -48,6 +48,37 @@ export interface OrgSummary {
   readonly mode: boolean
 }
 
+/** One person's account profile, as the engine keeps it. */
+export interface OrgProfile {
+  /** Workspace user id this profile belongs to. */
+  readonly id: string
+  /** The name other people read; the id when none was chosen. */
+  readonly displayName: string
+  readonly email: string
+  /** BCP 47 language tag, or empty when unset. */
+  readonly locale: string
+  /** IANA time zone, or empty when unset. */
+  readonly timezone: string
+  /** Whether the engine considers first-login setup finished. */
+  readonly onboarded: boolean
+  /** The workspace this account asks for by default. */
+  readonly defaultScope: string
+  /** Which onboarding steps the engine has recorded. */
+  readonly onboarding: Readonly<Record<string, boolean>>
+  /** The organisation choice recorded in onboarding, when one was. */
+  readonly orgChoice: string
+}
+
+/** What a new account still has to answer. */
+export interface OrgOnboarding {
+  readonly user: string
+  readonly profile: OrgProfile
+  readonly steps: Readonly<Record<string, boolean>>
+  /** The steps this engine requires, in its order. */
+  readonly required: readonly string[]
+  readonly complete: boolean
+}
+
 /** Who the reader is, which workspace answers, and what they may do. */
 export interface OrgIdentity {
   /** Workspace user id the engine authenticated, never one typed into a message. */
@@ -69,6 +100,10 @@ export interface OrgIdentity {
   readonly orgMode: boolean
   /** Which answer this identity came from. */
   readonly source: 'org' | 'records'
+  /** The account profile, when the engine serves the account surface. */
+  readonly profile?: OrgProfile
+  /** The onboarding state, when the engine serves the account surface. */
+  readonly onboarding?: OrgOnboarding
 }
 
 /** One person in an organisation. */
@@ -142,6 +177,10 @@ export interface OrgApiEndpoints {
   readonly users: string
   /** The records answer used for identity when there is no organisation API. */
   readonly records: string
+  /** The signed-in person's own account profile. */
+  readonly profile: string
+  /** The steps a new account still has to finish. */
+  readonly onboarding: string
 }
 
 /** The contract this client is written against. */
@@ -151,6 +190,8 @@ export const DEFAULT_ORG_ENDPOINTS: OrgApiEndpoints = Object.freeze({
   accept: '/v1/rebar/invites/accept',
   users: '/v1/rebar/users',
   records: '/v1/rebar/records',
+  profile: '/v1/rebar/me/profile',
+  onboarding: '/v1/rebar/me/onboarding',
 })
 
 declare global {
@@ -326,6 +367,62 @@ function boolOf(value: unknown): boolean | undefined {
   if (text === '1' || text === 'true' || text === 'on' || text === 'yes') return true
   if (text === '0' || text === 'false' || text === 'off' || text === 'no') return false
   return undefined
+}
+
+/** A step map from an answer: only the entries that are booleans. */
+function stepMapOf(value: unknown): Record<string, boolean> {
+  const record = objectOf(value)
+  const steps: Record<string, boolean> = {}
+  if (record === undefined) return steps
+  for (const [name, raw] of Object.entries(record)) {
+    const flag = boolOf(raw)
+    if (flag !== undefined) steps[name] = flag
+  }
+  return steps
+}
+
+/**
+ * One account profile from an answer, filling what the engine left out.
+ * @param value - the profile record, or a wrapper carrying one.
+ * @param fallbackId - the user id to name when the profile names none.
+ * @returns the profile.
+ */
+export function profileOf(value: unknown, fallbackId = 'default'): OrgProfile {
+  const outer = objectOf(value) ?? {}
+  const record = objectOf(outer.profile) ?? outer
+  const id = firstText(record.id, record.user, record.username, fallbackId)
+  const onboarding = stepMapOf(record.onboarding)
+  return {
+    id,
+    displayName: firstText(record.display_name, record.displayName, record.name, id),
+    email: firstText(record.email),
+    locale: firstText(record.locale, record.language),
+    timezone: firstText(record.timezone, record.time_zone, record.tz),
+    onboarded: boolOf(record.onboarded ?? record.onboarding_complete) ?? false,
+    defaultScope: firstText(record.default_scope, record.defaultScope),
+    onboarding,
+    orgChoice: firstText(record.org_choice, record.orgChoice, onboarding.org_choice),
+  }
+}
+
+/**
+ * The onboarding report from an answer, accepting a wrapper or a bare profile.
+ * @param value - the onboarding record.
+ * @param profile - the profile the same answer carried.
+ * @returns the report, with completion derived when the engine omits it.
+ */
+export function onboardingOf(value: unknown, profile: OrgProfile): OrgOnboarding {
+  const outer = objectOf(value) ?? {}
+  const record = objectOf(outer.onboarding) ?? outer
+  const steps = Object.keys(stepMapOf(record.steps)).length === 0
+    ? profile.onboarding
+    : stepMapOf(record.steps)
+  const required = Array.isArray(record.required)
+    ? record.required.filter((step): step is string => typeof step === 'string' && step.trim() !== '')
+    : Object.keys(steps)
+  const complete = boolOf(record.complete ?? record.onboarded)
+    ?? (profile.onboarded || (required.length > 0 && required.every(step => steps[step] === true)))
+  return { user: firstText(record.user, profile.id), profile, steps, required, complete }
 }
 
 /** The list inside an answer, whether it is the answer or a named field of it. */
@@ -509,6 +606,8 @@ export async function loadIdentity(signal?: AbortSignal): Promise<OrgIdentity> {
   const admin = boolOf(outer.admin ?? outer.isAdmin) ?? false
   const role = org?.role ?? 'member'
   const orgMode = org !== null && readScope() === 'org'
+  const account = profileOf(profile, user === '' ? 'default' : user)
+  const onboarding = onboardingOf(outer.onboarding, account)
   return {
     user: user === '' ? 'default' : user,
     displayName: firstText(profile.display_name, profile.displayName, profile.name, user),
@@ -520,6 +619,8 @@ export async function loadIdentity(signal?: AbortSignal): Promise<OrgIdentity> {
     orgs: rows,
     orgMode,
     source: 'org',
+    profile: account,
+    onboarding,
   }
 }
 
@@ -939,6 +1040,73 @@ export async function listUsers(signal?: AbortSignal): Promise<readonly Director
     })
   }
   return found
+}
+
+/** The profile fields a reader may change on their own account. */
+export interface ProfileDraft {
+  readonly displayName?: string
+  readonly email?: string
+  readonly locale?: string
+  readonly timezone?: string
+  readonly onboarded?: boolean
+}
+
+/**
+ * Read the signed-in person's own account profile.
+ * @param signal - caller cancellation.
+ * @returns the profile.
+ */
+export async function loadProfile(signal?: AbortSignal): Promise<OrgProfile> {
+  return profileOf(await request(orgEndpoints().profile, {}, signal))
+}
+
+/**
+ * Write the fields the reader changed on their own profile.
+ *
+ * Only named fields are sent, so a save never clears an answer the step did
+ * not show. The engine validates the address and the name and refuses with
+ * its own sentence, which the caller shows unchanged.
+ * @param draft - the changed fields.
+ * @param signal - caller cancellation.
+ * @returns the profile as the engine reports it after the write.
+ */
+export async function saveProfile(draft: ProfileDraft, signal?: AbortSignal): Promise<OrgProfile> {
+  const body: Record<string, unknown> = {}
+  if (draft.displayName !== undefined) body.display_name = draft.displayName
+  if (draft.email !== undefined) body.email = draft.email
+  if (draft.locale !== undefined) body.locale = draft.locale
+  if (draft.timezone !== undefined) body.timezone = draft.timezone
+  if (draft.onboarded !== undefined) body.onboarded = draft.onboarded
+  return profileOf(await request(orgEndpoints().profile, { method: 'POST', body }, signal))
+}
+
+/**
+ * Read the onboarding report of the signed-in account.
+ * @param signal - caller cancellation.
+ * @returns the steps, the profile, and whether setup is complete.
+ */
+export async function loadOnboarding(signal?: AbortSignal): Promise<OrgOnboarding> {
+  const body = objectOf(await request(orgEndpoints().onboarding, {}, signal)) ?? {}
+  return onboardingOf(body, profileOf(body.profile ?? body))
+}
+
+/**
+ * Record one onboarding answer.
+ * @param step - the engine's step name (`profile`, `org`, `scope`).
+ * @param value - what the step was answered with, when it takes one.
+ * @param signal - caller cancellation.
+ * @returns the report after the write.
+ */
+export async function saveOnboardingStep(
+  step: string,
+  value: string | undefined,
+  signal?: AbortSignal,
+): Promise<OrgOnboarding> {
+  const body = objectOf(await request(orgEndpoints().onboarding, {
+    method: 'POST',
+    body: value === undefined ? { step } : { step, value },
+  }, signal)) ?? {}
+  return onboardingOf(body, profileOf(body.profile ?? body))
 }
 
 /**

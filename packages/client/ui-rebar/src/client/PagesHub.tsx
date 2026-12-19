@@ -7,7 +7,7 @@
  * surfaces sit underneath as doors, because a reader who wants the calendar
  * should not have to read the calendar to find it.
  */
-import { useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import {
   IconClockOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconPluginPinwheelOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -399,6 +399,7 @@ function Tile({ tile }: { readonly tile: Tile }) {
 export function PagesHub() {
   const today = readToday()
   const [picker, setPicker] = usePref(TOOL_PICKER, false)
+  const openSetup = useCallback(() => { openPage({ kind: 'onboarding' }) }, [])
   const schedule = useSource('schedule')
   const meetings = useSource('meetings')
   const items = useMemo(
@@ -483,6 +484,20 @@ export function PagesHub() {
               {words(tool.name)}
             </button>
           ))}
+        </div>
+      </section>
+
+      <section className={css.block}>
+        <div className={css.blockHead}>
+          <h2 className={css.h2}>Setup</h2>
+        </div>
+        <div className={css.panel}>
+          <button type="button" className={css.door} onClick={openSetup}>
+            <span className={css.doorText}>
+              <span className={css.doorName}>First-login setup</span>
+            </span>
+            <span className={css.doorCount}>name, workspace, defaults</span>
+          </button>
         </div>
       </section>
 
