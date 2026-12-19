@@ -1,12 +1,11 @@
 /**
- * The dashboard client for the engine's general pipeline surface.
+ * The dashboard client for the engine's canonical pipeline surface.
  *
- * A pipeline is a saved, ordered list of tool calls. The engine owns the
- * model: this module only carries a draft to `/v1/rebar/pipelines/*` and reads
- * back the answer, with the same UI marker and workspace header every other
- * organ call uses. A refusal is a typed error carrying the engine's sentence,
- * its code and the fix it suggests, so a panel can show what to do next rather
- * than "request failed".
+ * The engine owns the model: creation from steps, a template or a request, the
+ * dry run, versioned saves, scheduling and execution. This module only carries
+ * a draft to `/v1/rebar/pipelines/*` and reads the answer back, with the same
+ * UI marker and workspace header every other organ call uses. A refusal is a
+ * typed error carrying the engine's sentence and the fixes it suggested.
  */
 import { orgScopeHeaders } from './orgScope.ts'
 import { ORGAN_ORIGIN, ORGAN_UI_HEADERS } from './organ.ts'
@@ -20,6 +19,7 @@ export interface PipelineStep {
   readonly depends_on?: readonly string[]
   readonly condition?: unknown
   readonly retries?: number
+  readonly confirm?: boolean
   readonly on_failure?: unknown
   readonly [extra: string]: unknown
 }
@@ -42,116 +42,144 @@ export interface Pipeline {
   schedule?: PipelineSchedule | null
 }
 
+/** One step in the engine's dry run. */
+export interface PreviewStep {
+  readonly id: string
+  readonly tool: string
+  readonly action?: string
+  readonly depends_on: readonly string[]
+  readonly args: Readonly<Record<string, unknown>>
+  readonly templates: readonly string[]
+  readonly condition?: unknown
+  readonly retries: number
+  readonly on_failure: boolean
+  readonly confirm: boolean
+  readonly mutation?: boolean
+  readonly record_step?: boolean
+  readonly requires_harness?: boolean
+}
+
+/** What the dry run says about a pipeline as a whole. */
+export interface PreviewSummary {
+  readonly steps: number
+  readonly mutations: number
+  readonly destructive: readonly string[]
+  readonly needs_approval: boolean
+  readonly scheduled: boolean
+  readonly retrying: readonly string[]
+  readonly compensating: readonly string[]
+}
+
+/** The engine's dry run: validation, fixes, order and risk in one answer. */
+export interface PipelinePreview {
+  readonly ok: boolean
+  readonly violations: readonly string[]
+  readonly fixes: readonly string[]
+  readonly steps: readonly PreviewStep[]
+  readonly order: readonly string[]
+  readonly summary: PreviewSummary
+  readonly next_run?: string | null
+  readonly schedule_error?: string
+}
+
+/** One reusable creation recipe, as the engine lists it. */
+export interface PipelineTemplate {
+  readonly name: string
+  readonly description: string
+  readonly params: Readonly<Record<string, unknown>>
+}
+
 /** One row of the saved list. */
 export interface PipelineSummary {
   readonly name: string
+  readonly version?: number
   readonly steps: number
   readonly schedule?: PipelineSchedule | null
-  readonly paused: boolean
-  readonly state: string
-  readonly nextRun?: string | null
-  readonly lastRun?: string | null
-  readonly lastStatus?: string | null
-  readonly lastFailure?: string | null
-  readonly retryAt?: string | null
+  readonly next_run?: string | null
+  readonly paused?: boolean
+  readonly state?: string
+  readonly last_run?: string | null
+  readonly last_status?: string | null
+  readonly retry_at?: string | null
   readonly error?: string
-}
-
-/** One step a person should confirm before a run. */
-export interface DestructiveStep {
-  readonly id: string
-  readonly tool?: string | undefined
-  readonly action?: string | undefined
-  readonly why: string
-}
-
-/** The engine's verdict on a draft or saved pipeline. */
-export interface PipelineValidation {
-  readonly valid: boolean
-  readonly violations: readonly string[]
-  readonly warnings: readonly string[]
-  readonly scheduleProblems: readonly string[]
-  readonly steps: number
-  readonly destructive: readonly DestructiveStep[]
-}
-
-/** One step in execution order, as the dry run reports it. */
-export interface PreviewStep {
-  readonly id: string
-  readonly order: number
-  readonly tool: string
-  readonly action?: string
-  readonly dependsOn: readonly string[]
-  readonly condition?: unknown
-  readonly retries: number
-  readonly args: Readonly<Record<string, unknown>>
-  readonly templateRefs: readonly string[]
-  readonly destructive: boolean
-}
-
-/** The dry run: order and arguments, never an execution. */
-export interface PipelinePreview {
-  readonly validation: PipelineValidation
-  readonly executable: boolean
-  readonly steps: readonly PreviewStep[]
-  readonly schedule?: PipelineSchedule | null
-  readonly nextRun?: string | null
-  readonly requiresConfirmation: boolean
-  readonly destructive: readonly DestructiveStep[]
 }
 
 /** The list read. */
 export interface PipelineList {
   readonly pipelines: readonly PipelineSummary[]
+  readonly templates: readonly PipelineTemplate[]
   readonly timezone: string
   readonly proactiveMode: string
   readonly scope: Readonly<Record<string, unknown>>
 }
 
-/** One saved pipeline with its verdict and state. */
+/** One saved pipeline with its preview, history and tick state. */
 export interface PipelineDetail {
   readonly pipeline: Pipeline
-  readonly validation: PipelineValidation
-  readonly summary: PipelineSummary
+  readonly preview: PipelinePreview
+  readonly history: readonly string[]
+  readonly state: Readonly<Record<string, unknown>>
   readonly timezone: string
   readonly proactiveMode: string
   readonly scope: Readonly<Record<string, unknown>>
 }
 
-/** The save answer. */
+/** The answer to a preview or a template render. */
+export interface PipelineChecked {
+  readonly ok: boolean
+  readonly pipeline?: Pipeline
+  readonly preview?: PipelinePreview
+  readonly error?: string
+  readonly violations?: readonly string[]
+  readonly fixes?: readonly string[]
+  readonly dry_run?: boolean
+  readonly needs?: readonly string[]
+  readonly warnings?: readonly string[]
+}
+
+/** The answer to a save or update. */
 export interface PipelineSaved {
-  readonly saved: boolean
+  readonly ok?: boolean
   readonly pipeline: Pipeline
-  readonly summary: PipelineSummary
-  readonly validation: PipelineValidation
   readonly path: string
-  readonly scope: Readonly<Record<string, unknown>>
+  readonly preview?: PipelinePreview
+  readonly proactive?: Readonly<Record<string, unknown>>
 }
 
 /** One run, as the client polls it. */
 export interface RunRecord {
   readonly id: string
   readonly pipeline: string
-  readonly status: 'running' | 'done' | 'failed' | 'awaiting_harness' | string
+  readonly status: 'running' | 'done' | 'failed' | 'awaiting_harness'
+    | 'awaiting_approval' | 'skipped' | string
   readonly startedAt: string
   readonly finishedAt?: string | null
   readonly result?: {
-    readonly status?: string
-    readonly reason?: string
-    readonly error?: string
-    readonly failed_step?: string
-    readonly attempts?: number
-    readonly results?: Readonly<Record<string, string>>
-    readonly skipped?: readonly string[]
-    readonly compensation?: readonly Readonly<Record<string, unknown>>[]
+    readonly status?: string | undefined
+    readonly reason?: string | undefined
+    readonly error?: string | undefined
+    readonly failed_step?: string | undefined
+    readonly attempts?: number | undefined
+    readonly results?: Readonly<Record<string, string>> | undefined
+    readonly skipped?: readonly string[] | undefined
+    readonly compensation?: readonly Readonly<Record<string, unknown>>[] | undefined
   } | null
 }
 
-/** A starter recipe the journal suggests. */
-export interface PipelineSuggestion {
-  readonly name: string
-  readonly count: number
-  readonly steps: readonly { readonly tool: string; readonly action?: string }[]
+/** The answer to starting a run: a pollable record, or a synchronous result. */
+export interface RunStarted {
+  readonly run?: RunRecord
+  readonly pipeline?: string
+  readonly status?: string
+  readonly results?: Readonly<Record<string, string>>
+  readonly reason?: string
+}
+
+/** The answer to a pause or resume. */
+export interface PipelinePaused {
+  readonly paused: boolean
+  readonly state: Readonly<Record<string, unknown>>
+  readonly pipeline: { readonly name: string; readonly schedule?: PipelineSchedule | null }
 }
 
 /** The one failure shape this client raises. */
@@ -253,67 +281,76 @@ async function ask<T>(path: string, init: AskInit = {}): Promise<T> {
   return body as T
 }
 
-/** Every saved pipeline, with its schedule and state. */
+/** Every saved pipeline, its templates and the workspace it came from. */
 export async function listPipelines(signal?: AbortSignal): Promise<PipelineList> {
   return await ask<PipelineList>('', { signal })
 }
 
-/** One saved pipeline with its verdict and state. */
+/** One saved pipeline with its preview, history and tick state. */
 export async function getPipeline(name: string, signal?: AbortSignal): Promise<PipelineDetail> {
-  return await ask<PipelineDetail>(`/${encodeURIComponent(name)}`, { signal })
+  return await ask<PipelineDetail>(`?name=${encodeURIComponent(name)}`, { signal })
 }
 
-/** Frequent tool sequences from the journal, as starter recipes. */
-export async function listSuggestions(signal?: AbortSignal): Promise<{
-  readonly suggestions: readonly PipelineSuggestion[]
-  readonly journalEntries: number
-}> {
-  return await ask('/suggestions', { signal })
-}
-
-/** Check a draft without writing or running it. */
-export async function validatePipeline(
-  pipeline: Pipeline,
-  signal?: AbortSignal,
-): Promise<{ readonly validation: PipelineValidation; readonly nextRun?: string | null }> {
-  return await ask('/validate', {
-    method: 'POST', body: JSON.stringify({ pipeline }), signal,
-  })
-}
-
-/** The dry run: what would run, in what order, with what arguments. */
+/** Validate a draft and dry-run it: the engine's one preview answer. */
 export async function previewPipeline(
   pipeline: Pipeline,
   signal?: AbortSignal,
-): Promise<PipelinePreview> {
+): Promise<PipelineChecked> {
   return await ask('/preview', {
-    method: 'POST', body: JSON.stringify({ pipeline }), signal,
-  })
-}
-
-/** Save a draft, optionally replacing an existing name. */
-export async function savePipeline(
-  pipeline: Pipeline,
-  options: { readonly overwrite?: boolean; readonly paused?: boolean } = {},
-  signal?: AbortSignal,
-): Promise<PipelineSaved> {
-  return await ask('/save', {
     method: 'POST',
-    body: JSON.stringify({ pipeline, ...options }),
+    body: JSON.stringify({ steps: pipeline.steps, name: pipeline.name,
+      schedule: pipeline.schedule ?? null }),
     signal,
   })
 }
 
-/** Start a run; the answer is a run id to poll. */
-export async function runPipeline(
-  pipeline: Pipeline | { readonly name: string },
-  confirm = false,
+/** Render one creation template into a pipeline without saving it. */
+export async function renderTemplate(
+  template: string,
+  params: Readonly<Record<string, unknown>>,
+  name: string,
   signal?: AbortSignal,
-): Promise<{ readonly run: RunRecord; readonly pipeline: string }> {
-  const body = 'name' in pipeline && !('steps' in pipeline)
-    ? { name: (pipeline as { readonly name: string }).name, confirm }
-    : { pipeline, confirm }
-  return await ask('/run', { method: 'POST', body: JSON.stringify(body), signal })
+): Promise<PipelineChecked> {
+  return await ask('/preview', {
+    method: 'POST',
+    body: JSON.stringify({ template, params, name }),
+    signal,
+  })
+}
+
+/** Save a draft: create a new name, or update the one already saved. */
+export async function savePipeline(
+  pipeline: Pipeline,
+  options: { readonly existing?: boolean } = {},
+  signal?: AbortSignal,
+): Promise<PipelineSaved> {
+  if (options.existing === true) {
+    return await ask('/update', {
+      method: 'POST',
+      body: JSON.stringify({ name: pipeline.name, changes: {
+        steps: pipeline.steps, schedule: pipeline.schedule ?? null } }),
+      signal,
+    })
+  }
+  return await ask('', {
+    method: 'POST',
+    body: JSON.stringify({ steps: pipeline.steps, name: pipeline.name,
+      schedule: pipeline.schedule ?? null }),
+    signal,
+  })
+}
+
+/** Start a saved pipeline in the background; the answer is a run id to poll. */
+export async function runPipeline(
+  name: string,
+  approved: boolean,
+  signal?: AbortSignal,
+): Promise<RunStarted> {
+  return await ask('/run', {
+    method: 'POST',
+    body: JSON.stringify({ name, approved, wait: false }),
+    signal,
+  })
 }
 
 /** One run's state. */
@@ -321,28 +358,23 @@ export async function pollRun(id: string, signal?: AbortSignal): Promise<{ reado
   return await ask(`/runs/${encodeURIComponent(id)}`, { signal })
 }
 
-/** Pause or resume the schedule of one saved pipeline. */
+/** Pause or resume the proactive schedule of one saved pipeline. */
 export async function pausePipeline(
   name: string,
   paused: boolean,
   signal?: AbortSignal,
-): Promise<{
-  readonly paused: boolean
-  readonly summary: PipelineSummary
-  readonly proactiveMode: string
-}> {
+): Promise<PipelinePaused> {
   return await ask('/pause', {
     method: 'POST', body: JSON.stringify({ name, paused }), signal,
   })
 }
 
-/** Delete one saved pipeline and its schedule; the engine requires confirm. */
+/** Delete one saved pipeline; its history is kept by the engine. */
 export async function deletePipeline(
   name: string,
-  confirm: boolean,
   signal?: AbortSignal,
 ): Promise<{ readonly deleted: string }> {
   return await ask('/delete', {
-    method: 'POST', body: JSON.stringify({ name, confirm }), signal,
+    method: 'POST', body: JSON.stringify({ name }), signal,
   })
 }

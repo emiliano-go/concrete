@@ -5,7 +5,8 @@
  * run, save, run and poll) writing the routes the engine actually serves.
  *
  * Fetch is the only thing stubbed. The component talks to the same-origin
- * `/v1/rebar` proxy in production, so a path-keyed stub is the proxy's shape.
+ * `/v1/rebar` proxy in production, so a path-keyed stub is the proxy's shape;
+ * a handler for a path that carries a query reads it from the second argument.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -27,51 +28,84 @@ const fetchMock = vi.fn<typeof fetch>()
 /** One saved row, with only the fields a test cares about overridden. */
 function rowOf(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    name: 'daily',
-    steps: 1,
-    schedule: null,
-    paused: false,
-    state: 'draft',
-    nextRun: null,
-    ...overrides,
+    name: 'daily', version: 1, steps: 1, schedule: null, next_run: null,
+    paused: false, state: 'draft', ...overrides,
   }
 }
 
 /** The list answer for a workspace. */
-function listOf(rows: Record<string, unknown>[] = []): Record<string, unknown> {
-  return { pipelines: rows, timezone: 'UTC', proactiveMode: 'act', scope: { kind: 'personal' } }
+function listOf(
+  rows: Record<string, unknown>[] = [],
+  templates: Record<string, unknown>[] = [],
+): Record<string, unknown> {
+  return { pipelines: rows, templates, timezone: 'UTC',
+    proactiveMode: 'act', scope: { kind: 'personal' } }
+}
+
+/** One step in the engine's preview shape. */
+function stepOf(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id: 's1', tool: 'shopping', action: 'create', depends_on: [], args: {},
+    templates: [], retries: 0, on_failure: false, confirm: false,
+    mutation: false, record_step: true, requires_harness: false, ...overrides,
+  }
+}
+
+/** The dry run the engine returns for a sound draft. */
+function previewOf(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    ok: true, violations: [], fixes: [], steps: [stepOf()], order: ['s1'],
+    summary: { steps: 1, mutations: 0, destructive: [], needs_approval: false,
+      scheduled: false, retrying: [], compensating: [] },
+    ...overrides,
+  }
+}
+
+/** One pipeline read by name. */
+function detailOf(preview: Record<string, unknown> = previewOf()): Record<string, unknown> {
+  return {
+    pipeline: { name: 'daily', version: 1, schedule: null,
+      steps: [{ id: 's1', tool: 'shopping', action: 'create', args: {} }] },
+    preview, history: [], state: {}, timezone: 'UTC',
+    proactiveMode: 'act', scope: { kind: 'personal' },
+  }
+}
+
+/** A finished background run. */
+function runOf(status = 'done'): Record<string, unknown> {
+  return { id: 'r1', pipeline: 'daily', status,
+    startedAt: '2026-12-18T12:00:00Z',
+    finishedAt: status === 'running' ? null : '2026-12-18T12:00:01Z',
+    result: status === 'done'
+      ? { status: 'done', results: { s1: 'added milk' } }
+      : null }
 }
 
 /** The capability answer the tool datalist reads. */
 const CAPS = { tools: [{ tool: 'shopping' }, { tool: 'expenses' }] }
 
-/** The validation answer a sound draft gets. */
-function validOf(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    valid: true, violations: [], warnings: [], scheduleProblems: [],
-    steps: 1, destructive: [], ...overrides,
-  }
-}
+type Handler = Record<string, unknown>
+  | ((init?: RequestInit, url?: URL) => Response | Promise<Response>)
 
-type Handler = Record<string, unknown> | ((init?: RequestInit) => Response | Promise<Response>)
-
-/** Answer by exact path; a function entry receives the request init. */
+/** Answer by exact path; a function entry receives the init and parsed URL. */
 function route(routes: Readonly<Record<string, Handler>>): void {
   fetchMock.mockImplementation(async (input, init) => {
-    const url = typeof input === 'string'
+    const raw = typeof input === 'string'
       ? input
       : input instanceof URL ? input.toString() : String(input)
-    const path = new URL(url, 'http://dashboard').pathname
-    const handler = routes[path]
+    const url = new URL(raw, 'http://dashboard')
+    const handler = routes[url.pathname]
     if (handler === undefined) return answer({ error: { message: 'not found' } }, 404)
-    if (typeof handler === 'function') return await handler(init)
+    if (typeof handler === 'function') return await handler(init, url)
     return answer(handler)
   })
 }
 
-/** The JSON body of the last request. */
-function lastBody(): Record<string, unknown> {
-  const call = fetchMock.mock.calls.at(-1)
+/** The body of the last POST to one path. */
+function bodyAt(path: string): Record<string, unknown> {
+  const call = fetchMock.mock.calls.filter(
+    entry => String(entry[0]).split('?')[0]?.endsWith(path)
+      && entry[1]?.method === 'POST').at(-1)
   const init = call?.[1]
   if (init?.body === undefined || init.body === null) return {}
   return JSON.parse(String(init.body)) as Record<string, unknown>
@@ -87,10 +121,10 @@ function lastHeaders(): Record<string, string> {
 function paths(): string[] {
   return fetchMock.mock.calls.map((call) => {
     const input = call[0]
-    const url = typeof input === 'string'
+    const raw = typeof input === 'string'
       ? input
       : input instanceof URL ? input.toString() : String(input)
-    return new URL(url, 'http://dashboard').pathname
+    return new URL(raw, 'http://dashboard').pathname
   })
 }
 
@@ -143,7 +177,6 @@ describe('the pipeline builder', () => {
     let release: ((value: Response) => void) | undefined
     route({
       '/v1/rebar/pipelines': () => new Promise<Response>((resolve) => { release = resolve }),
-      '/v1/rebar/pipelines/suggestions': { suggestions: [], journalEntries: 0 },
       '/v1/rebar/capabilities': CAPS,
     })
     panel()
@@ -157,11 +190,10 @@ describe('the pipeline builder', () => {
     enable()
     let fail = true
     fetchMock.mockImplementation(async (input) => {
-      const url = typeof input === 'string' ? input : String(input)
-      const path = new URL(url, 'http://dashboard').pathname
+      const raw = typeof input === 'string' ? input : String(input)
+      const path = new URL(raw, 'http://dashboard').pathname
       if (path === '/v1/rebar/pipelines' && fail) throw new Error('engine offline')
       if (path === '/v1/rebar/pipelines') return answer(listOf())
-      if (path === '/v1/rebar/pipelines/suggestions') return answer({ suggestions: [] })
       if (path === '/v1/rebar/capabilities') return answer(CAPS)
       return answer({ error: { message: 'not found' } }, 404)
     })
@@ -177,36 +209,19 @@ describe('the pipeline builder', () => {
   it('runs the whole chatbar flow: validate, dry run, save, run, poll', async () => {
     enable()
     route({
-      '/v1/rebar/pipelines': listOf(),
-      '/v1/rebar/pipelines/suggestions': { suggestions: [], journalEntries: 0 },
+      '/v1/rebar/pipelines': (init, url) => {
+        if (init?.method === 'POST') {
+          return answer({ ok: true, pipeline: { name: 'daily', steps: [] },
+            path: 'daily.yaml', preview: previewOf(),
+            proactive: { registered: false } })
+        }
+        return url?.searchParams.get('name') ? answer(detailOf()) : answer(listOf())
+      },
       '/v1/rebar/capabilities': CAPS,
-      '/v1/rebar/pipelines/validate': { validation: validOf() },
-      '/v1/rebar/pipelines/preview': {
-        validation: validOf(),
-        executable: true,
-        steps: [{ id: 's1', order: 1, tool: 'shopping', action: 'create',
-          dependsOn: [], retries: 0, args: {}, templateRefs: [], destructive: false }],
-        requiresConfirmation: false,
-        destructive: [],
-      },
-      '/v1/rebar/pipelines/save': {
-        saved: true,
-        pipeline: { name: 'daily', steps: [] },
-        summary: rowOf({ name: 'daily' }),
-        validation: validOf(),
-        path: 'daily.yaml',
-        scope: {},
-      },
-      '/v1/rebar/pipelines/run': {
-        run: { id: 'r1', pipeline: 'daily', status: 'running',
-          startedAt: '2026-12-18T12:00:00Z' },
-        pipeline: 'daily',
-      },
-      '/v1/rebar/pipelines/runs/r1': {
-        run: { id: 'r1', pipeline: 'daily', status: 'done',
-          startedAt: '2026-12-18T12:00:00Z', finishedAt: '2026-12-18T12:00:01Z',
-          result: { status: 'done', results: { s1: 'added milk' } } },
-      },
+      '/v1/rebar/pipelines/preview': { ok: true, pipeline: { name: 'daily', steps: [] },
+        preview: previewOf(), violations: [], fixes: [] },
+      '/v1/rebar/pipelines/run': { run: runOf('running'), pipeline: 'daily' },
+      '/v1/rebar/pipelines/runs/r1': { run: runOf() },
     })
     panel()
     await screen.findByText(/No pipelines yet/)
@@ -223,26 +238,21 @@ describe('the pipeline builder', () => {
     expect(screen.getByRole('heading', { name: 'Dry run' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Saved daily.')).toBeTruthy()
+    expect(await screen.findByText(/Saved daily/)).toBeTruthy()
+    expect(bodyAt('/v1/rebar/pipelines').steps).toEqual([
+      expect.objectContaining({ id: 's1', tool: 'shopping', action: 'create' }),
+    ])
+
     fireEvent.click(screen.getByRole('button', { name: 'Run now' }))
-    expect(await screen.findByText('Run started; its steps report here as they finish.')).toBeTruthy()
+    expect(await screen.findByText(/Run started for daily/)).toBeTruthy()
     expect(await screen.findByText('Finished.', {}, { timeout: 4000 })).toBeTruthy()
     expect(screen.getByText('added milk')).toBeTruthy()
-
-    // The save carried the form, not a placeholder.
-    const save = fetchMock.mock.calls.filter(call => String(call[0]).endsWith('/save')).at(-1)
-    const body = JSON.parse(String(save?.[1]?.body)) as {
-      pipeline: { name: string; steps: { tool: string; action: string }[] }
-    }
-    expect(body.pipeline.name).toBe('daily')
-    expect(body.pipeline.steps[0]).toMatchObject({ tool: 'shopping', action: 'create' })
   })
 
   it('stops a malformed argument box before it reaches the engine', async () => {
     enable()
     route({
       '/v1/rebar/pipelines': listOf(),
-      '/v1/rebar/pipelines/suggestions': { suggestions: [] },
       '/v1/rebar/capabilities': CAPS,
     })
     panel()
@@ -252,43 +262,35 @@ describe('the pipeline builder', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Validate' }))
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain('not valid JSON')
-    expect(paths()).not.toContain('/v1/rebar/pipelines/validate')
+    expect(paths()).not.toContain('/v1/rebar/pipelines/preview')
   })
 
-  it('asks before running a destructive pipeline, then sends the confirmation', async () => {
+  it('asks before running a pipeline whose saved steps change data', async () => {
     enable()
-    let runs = 0
     route({
-      '/v1/rebar/pipelines': listOf(),
-      '/v1/rebar/pipelines/suggestions': { suggestions: [] },
+      '/v1/rebar/pipelines': (_init, url) => url?.searchParams.get('name')
+        ? answer(detailOf(previewOf({
+          steps: [stepOf({ action: 'delete', mutation: true, confirm: true })],
+          summary: { steps: 1, mutations: 1, destructive: ['s1'],
+            needs_approval: true, scheduled: false, retrying: [],
+            compensating: [] },
+        })))
+        : answer(listOf([rowOf({ name: 'cleanup' })])),
       '/v1/rebar/capabilities': CAPS,
-      '/v1/rebar/pipelines/run': () => {
-        runs += 1
-        if (runs === 1) {
-          return answer({
-            error: 'this pipeline changes or removes stored data',
-            code: 'confirmation_required',
-            destructive: [{ id: 's1', tool: 'shopping', action: 'delete',
-              why: 'action delete changes or removes stored data' }],
-          }, 409)
-        }
-        return answer({ run: { id: 'r2', pipeline: 'p', status: 'running',
-          startedAt: '2026-12-18T12:00:00Z' }, pipeline: 'p' })
-      },
+      '/v1/rebar/pipelines/run': { run: runOf('running'), pipeline: 'cleanup' },
     })
     panel()
-    await screen.findByText(/No pipelines yet/)
-    fireEvent.change(screen.getByLabelText('Pipeline name'), { target: { value: 'cleanup' } })
-    fireEvent.change(screen.getByLabelText('Tool'), { target: { value: 'shopping' } })
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'delete' } })
+    fireEvent.change(await screen.findByLabelText('Pipeline name'),
+      { target: { value: 'cleanup' } })
     fireEvent.click(screen.getByRole('button', { name: 'Run now' }))
 
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog.textContent).toContain('s1')
-    expect(dialog.textContent).toContain('changes or removes stored data')
+    expect(dialog.textContent).toContain('shopping')
     fireEvent.click(screen.getByRole('button', { name: 'Run it' }))
-    await waitFor(() => { expect(runs).toBe(2) })
-    expect(lastBody()).toMatchObject({ confirm: true })
+    await waitFor(() => {
+      expect(bodyAt('/v1/rebar/pipelines/run')).toMatchObject({ approved: true })
+    })
   })
 
   it('pauses a scheduled saved pipeline from its row', async () => {
@@ -296,13 +298,11 @@ describe('the pipeline builder', () => {
     route({
       '/v1/rebar/pipelines': listOf([rowOf({
         schedule: { every: 'day', at: '09:00', timezone: 'UTC' },
-        state: 'scheduled', nextRun: '2026-12-19T12:00:00+00:00',
+        state: 'scheduled', next_run: '2026-12-19T12:00:00+00:00',
       })]),
-      '/v1/rebar/pipelines/suggestions': { suggestions: [] },
       '/v1/rebar/capabilities': CAPS,
       '/v1/rebar/pipelines/pause': {
-        paused: true, summary: rowOf({ paused: true, state: 'paused' }),
-        proactiveMode: 'act',
+        paused: true, state: { state: 'paused' }, pipeline: { name: 'daily' },
       },
     })
     panel()
@@ -317,7 +317,6 @@ describe('the pipeline builder', () => {
     enable()
     route({
       '/v1/rebar/pipelines': listOf([rowOf()]),
-      '/v1/rebar/pipelines/suggestions': { suggestions: [] },
       '/v1/rebar/capabilities': CAPS,
       '/v1/rebar/pipelines/delete': { deleted: 'daily' },
     })
@@ -331,7 +330,7 @@ describe('the pipeline builder', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete daily' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     await waitFor(() => { expect(paths()).toContain('/v1/rebar/pipelines/delete') })
-    expect(lastBody()).toEqual({ name: 'daily', confirm: true })
+    expect(bodyAt('/v1/rebar/pipelines/delete')).toEqual({ name: 'daily' })
   })
 
   it('sends the selected organisation header and lists its pipelines', async () => {
@@ -340,7 +339,6 @@ describe('the pipeline builder', () => {
     localStorage.setItem('dsh.rebar.org', 'acme')
     route({
       '/v1/rebar/pipelines': listOf(),
-      '/v1/rebar/pipelines/suggestions': { suggestions: [] },
       '/v1/rebar/capabilities': CAPS,
       '/v1/rebar/orgs': { orgs: [{ id: 'acme', name: 'Acme', role: 'member',
         memberCount: 2, mode: true }] },
@@ -353,11 +351,33 @@ describe('the pipeline builder', () => {
     expect((screen.getByRole('radio', { name: 'Organization' }) as HTMLInputElement).checked).toBe(true)
   })
 
+  it('loads a creation recipe into the draft without saving', async () => {
+    enable()
+    route({
+      '/v1/rebar/pipelines': listOf([], [{ name: 'daily_query',
+        description: 'ask one tool every day',
+        params: { tool: { description: 'tool', default: 'shopping' } } }]),
+      '/v1/rebar/capabilities': CAPS,
+      '/v1/rebar/pipelines/preview': { ok: true, dry_run: true,
+        pipeline: { name: 'daily_query', steps: [
+          { id: 's1', tool: 'shopping', action: 'query', args: {} }] },
+        preview: previewOf() },
+    })
+    panel()
+    await screen.findByText(/No pipelines yet/)
+    fireEvent.change(screen.getByLabelText('Recipe'),
+      { target: { value: 'daily_query' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Load recipe into draft' }))
+    expect(await screen.findByText(/Loaded the daily_query recipe/)).toBeTruthy()
+    expect((screen.getByLabelText('Tool') as HTMLInputElement).value).toBe('shopping')
+    expect(fetchMock.mock.calls.some(call => call[1]?.method === 'POST'
+      && !String(call[0]).endsWith('/preview'))).toBe(false)
+  })
+
   it('gives every control an accessible name', async () => {
     enable()
     route({
       '/v1/rebar/pipelines': listOf(),
-      '/v1/rebar/pipelines/suggestions': { suggestions: [] },
       '/v1/rebar/capabilities': CAPS,
     })
     panel()

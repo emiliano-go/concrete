@@ -2,23 +2,21 @@
  * The pipeline builder the composer's chip opens.
  *
  * It is the dashboard's shape of the engine's pipeline model, not a second
- * model: a draft is validated, previewed (a dry run that executes nothing),
- * saved, run and paused through `/v1/rebar/pipelines/*`, and every schedule it
- * saves is registered with the proactive tick that already exists. The panel
- * lives in the composer's dock, so turning the chip off removes it and leaves
- * the chat input exactly as it was.
+ * model: a draft is validated and dry-run through the canonical preview, saved
+ * as a new pipeline or the next version of one, run in the background by id,
+ * and paused through the proactive tick that already owns the schedule. The
+ * panel lives in the composer's dock, so turning the chip off removes it and
+ * leaves the chat input exactly as it was.
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import {
-  deletePipeline, getPipeline, listPipelines, listSuggestions, pausePipeline,
-  pollRun, previewPipeline, runPipeline, savePipeline, validatePipeline,
-  PipelineApiError,
-  type DestructiveStep, type Pipeline, type PipelinePreview,
-  type PipelineSummary, type PipelineSuggestion, type PipelineValidation,
-  type RunRecord,
+  deletePipeline, getPipeline, listPipelines, pausePipeline, pollRun,
+  previewPipeline, renderTemplate, runPipeline, savePipeline, PipelineApiError,
+  type Pipeline, type PipelineChecked, type PipelinePreview,
+  type PipelineSummary, type PipelineTemplate, type RunRecord,
 } from './pipelineApi.ts'
 import { listOrgs, type OrgSummary } from './orgApi.ts'
 import { readSelectedOrg, useWorkspaceScope, writeSelectedOrg } from './orgScope.ts'
@@ -27,7 +25,7 @@ import { PIPELINE_MODE, usePref } from './prefs.ts'
 import { StepEditor } from './PipelineStepEditor.tsx'
 import { ScheduleFields } from './PipelineScheduleFields.tsx'
 import {
-  argsProblem, blankStep, draftPipeline, pipelineToDrafts, recipeSteps,
+  argsProblem, blankStep, draftPipeline, pipelineToDrafts,
   scheduleToFields, type ScheduleFields as ScheduleFieldsState,
   type StepDraft,
 } from './pipelineDraft.ts'
@@ -40,13 +38,18 @@ export type PipelinePanelProps = PropsRuntime<'conversation.input.dock'>
 interface Failure {
   readonly message: string
   readonly fix?: string | undefined
-  readonly code?: string | undefined
+}
+
+/** One step a person is asked to confirm before a run. */
+interface Risky {
+  readonly id: string
+  readonly tool: string
+  readonly action?: string | undefined
 }
 
 /** What a confirmation dialog is about to do. */
 type Confirmation =
-  | { readonly kind: 'run'; readonly destructive: readonly DestructiveStep[] }
-  | { readonly kind: 'save'; readonly name: string }
+  | { readonly kind: 'run'; readonly name: string; readonly steps: readonly Risky[] }
   | { readonly kind: 'delete'; readonly name: string }
 
 /** How a saved row's state reads. */
@@ -60,8 +63,11 @@ function stateLabel(row: PipelineSummary): string {
 /** Turn any thrown value into the panel's failure shape. */
 function failureOf(why: unknown): Failure {
   if (why instanceof PipelineApiError) {
-    return { message: why.message, fix: why.suggestedFix || undefined,
-      code: why.code || undefined }
+    const fixes = why.payload.fixes
+    const firstFix = Array.isArray(fixes)
+      ? fixes.find((fix): fix is string => typeof fix === 'string')
+      : undefined
+    return { message: why.message, fix: why.suggestedFix || firstFix }
   }
   if (why instanceof Error) {
     return { message: why.message,
@@ -70,22 +76,17 @@ function failureOf(why: unknown): Failure {
   return { message: String(why) }
 }
 
-/** The destructive steps a refusal carried, defensively read. */
-function destructiveOf(payload: Readonly<Record<string, unknown>>): readonly DestructiveStep[] {
-  const raw = payload.destructive
-  if (!Array.isArray(raw)) return []
-  const out: DestructiveStep[] = []
-  for (const row of raw) {
-    if (typeof row !== 'object' || row === null) continue
-    const record = row as Record<string, unknown>
-    out.push({
-      id: typeof record.id === 'string' ? record.id : '?',
-      tool: typeof record.tool === 'string' ? record.tool : undefined,
-      action: typeof record.action === 'string' ? record.action : undefined,
-      why: typeof record.why === 'string' ? record.why : 'it changes stored data',
-    })
-  }
-  return out
+/** The risky steps the engine named in a preview, for the confirmation. */
+function riskyOf(preview: PipelinePreview): Risky[] {
+  const destructive = new Set(preview.summary.destructive)
+  return preview.steps
+    .filter(step => destructive.has(step.id) || step.confirm || step.mutation)
+    .map(step => ({ id: step.id, tool: step.tool, action: step.action }))
+}
+
+/** A validated preview from a checked answer, when it carries one. */
+function previewOf(answer: PipelineChecked): PipelinePreview | null {
+  return answer.preview ?? null
 }
 
 /**
@@ -100,9 +101,9 @@ export function PipelinePanel(_props: PipelinePanelProps) {
   const [orgProblem, setOrgProblem] = useState('')
 
   const [rows, setRows] = useState<readonly PipelineSummary[]>([])
+  const [templates, setTemplates] = useState<readonly PipelineTemplate[]>([])
   const [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [listFailure, setListFailure] = useState<Failure | null>(null)
-  const [suggestions, setSuggestions] = useState<readonly PipelineSuggestion[]>([])
   const [tools, setTools] = useState<readonly string[]>([])
   const [mode, setMode] = useState('observe')
   const [reload, setReload] = useState(0)
@@ -110,12 +111,14 @@ export function PipelinePanel(_props: PipelinePanelProps) {
   const [name, setName] = useState('')
   const [steps, setSteps] = useState<StepDraft[]>(() => [blankStep([])])
   const [schedule, setSchedule] = useState<ScheduleFieldsState>(() => scheduleToFields(null))
+  const [recipe, setRecipe] = useState('')
+  const [recipeParams, setRecipeParams] = useState('{}')
   const [selected, setSelected] = useState('')
 
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState('')
   const [failure, setFailure] = useState<Failure | null>(null)
-  const [validation, setValidation] = useState<PipelineValidation | null>(null)
+  const [checked, setChecked] = useState<PipelineChecked | null>(null)
   const [preview, setPreview] = useState<PipelinePreview | null>(null)
   const [run, setRun] = useState<RunRecord | null>(null)
   const [confirm, setConfirm] = useState<Confirmation | null>(null)
@@ -137,6 +140,7 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     void listPipelines(controller.signal).then(
       (answer) => {
         setRows(answer.pipelines)
+        setTemplates(answer.templates)
         setMode(answer.proactiveMode)
         setListState('ready')
       },
@@ -145,18 +149,6 @@ export function PipelinePanel(_props: PipelinePanelProps) {
         setListFailure(failureOf(why))
         setListState('error')
       },
-    )
-    return () => { controller.abort() }
-  }, [on, reload, scope, orgId])
-
-  // Recipes are journal suggestions; the journal is per workspace, so this
-  // re-reads with the same trigger as the list.
-  useEffect(() => {
-    if (!on) return
-    const controller = new AbortController()
-    void listSuggestions(controller.signal).then(
-      (answer) => { setSuggestions(answer.suggestions) },
-      () => { setSuggestions([]) },
     )
     return () => { controller.abort() }
   }, [on, reload, scope, orgId])
@@ -235,39 +227,30 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     return draftPipeline(name, steps, schedule)
   }, [name, steps, schedule])
 
-  const doValidate = useCallback(async () => {
-    const pipeline = buildDraft()
-    if (pipeline === null) return
-    setBusy('validating')
-    setFailure(null)
-    setNotice('')
-    try {
-      const answer = await validatePipeline(pipeline)
-      setValidation(answer.validation)
-      setPreview(null)
-      setNotice(answer.validation.valid
-        ? 'The pipeline is valid.'
-        : 'Validation found problems; fix them below.')
-    } catch (why) {
-      setFailure(failureOf(why))
-    } finally {
-      setBusy('')
-    }
-  }, [buildDraft])
+  const fillDraft = useCallback((pipeline: Pipeline) => {
+    setName(pipeline.name)
+    const drafts = pipelineToDrafts(pipeline)
+    setSteps(drafts.length > 0 ? drafts : [blankStep([])])
+    setSchedule(scheduleToFields(pipeline.schedule))
+  }, [])
 
-  const doPreview = useCallback(async () => {
+  const check = useCallback(async (showPreview: boolean) => {
     const pipeline = buildDraft()
     if (pipeline === null) return
-    setBusy('previewing')
+    setBusy(showPreview ? 'previewing' : 'validating')
     setFailure(null)
     setNotice('')
     try {
       const answer = await previewPipeline(pipeline)
-      setPreview(answer)
-      setValidation(answer.validation)
-      setNotice(answer.executable
-        ? `Dry run: ${String(answer.steps.length)} steps in execution order. Nothing ran.`
-        : 'The dry run found problems; fix them below.')
+      setChecked(answer)
+      setPreview(showPreview ? previewOf(answer) : null)
+      if (!answer.ok) {
+        setNotice('The engine found problems; fix them below.')
+        return
+      }
+      setNotice(showPreview
+        ? `Dry run: ${String(answer.preview?.steps.length ?? 0)} steps in execution order. Nothing ran.`
+        : 'The pipeline is valid.')
     } catch (why) {
       setFailure(failureOf(why))
     } finally {
@@ -275,7 +258,7 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     }
   }, [buildDraft])
 
-  const doSave = useCallback(async (overwrite: boolean) => {
+  const doSave = useCallback(async () => {
     const pipeline = buildDraft()
     if (pipeline === null) return
     if (pipeline.name === '') {
@@ -283,54 +266,96 @@ export function PipelinePanel(_props: PipelinePanelProps) {
         fix: 'The name becomes its file name, so it uses letters, digits, dots, dashes and underscores.' })
       return
     }
+    const existing = rows.some(row => row.name === pipeline.name)
     setBusy('saving')
     setFailure(null)
     setNotice('')
     try {
-      const answer = await savePipeline(pipeline, { overwrite })
-      setValidation(answer.validation)
-      setSelected(answer.summary.name)
+      const answer = await savePipeline(pipeline, { existing })
+      setSelected(answer.pipeline.name)
       setReload(value => value + 1)
-      setNotice(`Saved ${answer.summary.name}${answer.summary.schedule ? ' with a schedule' : ''}.`)
+      setChecked(answer.preview === undefined
+        ? null
+        : { ok: answer.preview.ok, preview: answer.preview,
+          violations: answer.preview.violations, fixes: answer.preview.fixes })
+      const registered = answer.proactive?.registered === true
+      setNotice(`${existing ? 'Updated' : 'Saved'} ${answer.pipeline.name}`
+        + `${registered ? '; its schedule is registered with the proactive tick' : ''}.`)
     } catch (why) {
-      if (why instanceof PipelineApiError && why.code === 'exists') {
-        openConfirm({ kind: 'save', name: pipeline.name })
-      } else {
-        setFailure(failureOf(why))
+      if (why instanceof PipelineApiError) {
+        const violations = why.payload.violations
+        if (Array.isArray(violations)) {
+          setChecked({ ok: false,
+            violations: violations.filter((v): v is string => typeof v === 'string'),
+            fixes: Array.isArray(why.payload.fixes)
+              ? why.payload.fixes.filter((v): v is string => typeof v === 'string')
+              : [] })
+        }
       }
+      setFailure(failureOf(why))
     } finally {
       setBusy('')
     }
-  }, [buildDraft, openConfirm])
+  }, [buildDraft, rows])
 
-  const doRun = useCallback(async (confirmed: boolean) => {
-    const pipeline = buildDraft()
-    if (pipeline === null) return
+  const startRun = useCallback(async (target: string, approved: boolean) => {
     setBusy('running')
     setFailure(null)
     setNotice('')
     setRun(null)
     try {
-      const answer = await runPipeline(pipeline, confirmed)
-      setRun(answer.run)
-      setNotice('Run started; its steps report here as they finish.')
-    } catch (why) {
-      if (why instanceof PipelineApiError && why.code === 'confirmation_required') {
-        openConfirm({ kind: 'run', destructive: destructiveOf(why.payload) })
+      const answer = await runPipeline(target, approved)
+      if (answer.run !== undefined) {
+        setRun(answer.run)
+        setNotice(`Run started for ${target}; its steps report here as they finish.`)
       } else {
-        setFailure(failureOf(why))
+        // An engine without the pollable run answers the result inline.
+        setRun({ id: 'inline', pipeline: target,
+          status: answer.status ?? 'done', startedAt: new Date().toISOString(),
+          result: { status: answer.status, results: answer.results,
+            reason: answer.reason } })
+        setNotice(`Ran ${target}.`)
       }
+    } catch (why) {
+      setFailure(failureOf(why))
     } finally {
       setBusy('')
     }
-  }, [buildDraft, openConfirm])
+  }, [])
+
+  const doRun = useCallback(async () => {
+    const target = selected !== ''
+      ? selected
+      : rows.find(row => row.name === name.trim())?.name
+    if (target === undefined || target === '') {
+      setFailure({ message: 'Save the pipeline before running it.',
+        fix: 'A run executes the saved version, so press Save first.' })
+      return
+    }
+    setBusy('checking-run')
+    setFailure(null)
+    setNotice(`Checking the saved version of ${target}…`)
+    try {
+      const detail = await getPipeline(target)
+      const risky = riskyOf(detail.preview)
+      if (detail.preview.summary.needs_approval && risky.length > 0) {
+        openConfirm({ kind: 'run', name: target, steps: risky })
+        return
+      }
+      await startRun(target, false)
+    } catch (why) {
+      setFailure(failureOf(why))
+    } finally {
+      setBusy('')
+    }
+  }, [name, rows, selected, openConfirm, startRun])
 
   const doDelete = useCallback(async (pipelineName: string) => {
     setBusy(`deleting-${pipelineName}`)
     setFailure(null)
     setNotice('')
     try {
-      await deletePipeline(pipelineName, true)
+      await deletePipeline(pipelineName)
       if (selected === pipelineName) setSelected('')
       setReload(value => value + 1)
       setNotice(`Deleted ${pipelineName}.`)
@@ -363,11 +388,9 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     try {
       const detail = await getPipeline(pipelineName)
       setSelected(pipelineName)
-      setName(detail.pipeline.name)
-      const drafts = pipelineToDrafts(detail.pipeline)
-      setSteps(drafts.length > 0 ? drafts : [blankStep([])])
-      setSchedule(scheduleToFields(detail.pipeline.schedule))
-      setValidation(detail.validation)
+      fillDraft(detail.pipeline)
+      setChecked({ ok: detail.preview.ok, preview: detail.preview,
+        violations: detail.preview.violations, fixes: detail.preview.fixes })
       setPreview(null)
       setRun(null)
       setNotice(`Opened ${pipelineName}.`)
@@ -376,7 +399,39 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     } finally {
       setBusy('')
     }
-  }, [])
+  }, [fillDraft])
+
+  const loadRecipe = useCallback(async () => {
+    const template = templates.find(row => row.name === recipe)
+    if (template === undefined) return
+    let params: Record<string, unknown>
+    try {
+      const parsed: unknown = JSON.parse(recipeParams || '{}')
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        throw new Error('parameters must be a JSON object')
+      }
+      params = parsed as Record<string, unknown>
+    } catch (why) {
+      setFailure({ message: `Recipe parameters: ${why instanceof Error ? why.message : String(why)}`,
+        fix: 'Write an object like {"tool": "shopping"}.' })
+      return
+    }
+    setBusy('recipe')
+    setFailure(null)
+    setNotice('')
+    try {
+      const answer = await renderTemplate(template.name, params, name || template.name)
+      setChecked(answer)
+      if (answer.pipeline !== undefined) fillDraft(answer.pipeline)
+      setNotice(answer.ok
+        ? `Loaded the ${template.name} recipe into the draft.`
+        : 'The recipe needs different parameters; the fixes are below.')
+    } catch (why) {
+      setFailure(failureOf(why))
+    } finally {
+      setBusy('')
+    }
+  }, [recipe, recipeParams, templates, name, fillDraft])
 
   const changeStep = useCallback((index: number,
     patch: Partial<Omit<StepDraft, 'key'>>) => {
@@ -407,12 +462,6 @@ export function PipelinePanel(_props: PipelinePanelProps) {
   const changeSchedule = useCallback((patch: Partial<ScheduleFieldsState>) => {
     setSchedule(current => ({ ...current, ...patch }))
   }, [])
-
-  const pickRecipe = useCallback((value: string) => {
-    const suggestion = suggestions[Number(value)]
-    if (suggestion === undefined) return
-    setSteps(recipeSteps(suggestion))
-  }, [suggestions])
 
   const onPanelKey = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || confirm !== null) return
@@ -446,21 +495,18 @@ export function PipelinePanel(_props: PipelinePanelProps) {
     const current = confirm
     closeConfirm()
     if (current === null) return
-    if (current.kind === 'run') void doRun(true)
-    else if (current.kind === 'save') void doSave(true)
+    if (current.kind === 'run') void startRun(current.name, true)
     else void doDelete(current.name)
-  }, [confirm, closeConfirm, doRun, doSave, doDelete])
+  }, [confirm, closeConfirm, startRun, doDelete])
 
   // Off is the default and the whole point of a toggle: nothing renders in the
   // composer until someone asks for it.
   if (!on) return null
 
-  const selectedRow = rows.find(row => row.name === selected)
   const confirmTitle = confirm === null ? '' : confirm.kind === 'run'
-    ? 'Run a pipeline that changes data?'
-    : confirm.kind === 'save'
-      ? `Replace ${confirm.name}?`
-      : `Delete ${confirm.name}?`
+    ? `Run ${confirm.name}?`
+    : `Delete ${confirm.name}?`
+  const selectedParams = templates.find(row => row.name === recipe)?.params ?? {}
 
   return (
     <div className={css.panel} role="region" aria-labelledby={titleId}
@@ -543,8 +589,8 @@ export function PipelinePanel(_props: PipelinePanelProps) {
             : rows.length === 0
               ? (
                 <p className={css.empty}>
-                  No pipelines yet. Start from a blank draft below, or pick a
-                  recipe from your journal.
+                  No pipelines yet. Start from a blank draft below, or load a
+                  creation recipe.
                 </p>
               )
               : (
@@ -559,8 +605,8 @@ export function PipelinePanel(_props: PipelinePanelProps) {
                       </button>
                       <span className={css.badge}>{row.steps} steps</span>
                       <span className={css.badge}>{stateLabel(row)}</span>
-                      {row.nextRun
-                        ? <span className={css.meta}>next {row.nextRun}</span>
+                      {row.next_run
+                        ? <span className={css.meta}>next {row.next_run}</span>
                         : null}
                       {row.error === undefined
                         ? (
@@ -597,20 +643,52 @@ export function PipelinePanel(_props: PipelinePanelProps) {
           </label>
           <label className={css.field}>
             <span className={css.fieldLabel}>Recipe</span>
-            <select className={css.input} value=""
-              onChange={(event) => { pickRecipe(event.target.value) }}>
+            <select className={css.input} value={recipe}
+              onChange={(event) => {
+                const next = event.target.value
+                setRecipe(next)
+                const template = templates.find(row => row.name === next)
+                if (template !== undefined) {
+                  const defaults: Record<string, unknown> = {}
+                  for (const [key, spec] of Object.entries(template.params)) {
+                    if (typeof spec === 'object' && spec !== null && 'default' in spec) {
+                      defaults[key] = (spec as { default: unknown }).default
+                    }
+                  }
+                  setRecipeParams(JSON.stringify(defaults))
+                }
+              }}>
               <option value="">Blank pipeline</option>
-              {suggestions.map((suggestion, index) => (
-                <option key={`${suggestion.name}-${String(index)}`} value={String(index)}>
-                  {suggestion.steps.map(step => step.action === undefined
-                    ? step.tool
-                    : `${step.tool} · ${step.action}`).join(' → ')}
-                  {` (seen ${String(suggestion.count)}×)`}
+              {templates.map(template => (
+                <option key={template.name} value={template.name}>
+                  {template.name}{template.description === '' ? '' : ` — ${template.description}`}
                 </option>
               ))}
             </select>
           </label>
         </div>
+        {recipe === ''
+          ? null
+          : (
+            <div className={css.two}>
+              <label className={css.field}>
+                <span className={css.fieldLabel}>Recipe parameters (JSON object)</span>
+                <input className={css.input} value={recipeParams}
+                  onChange={(event) => { setRecipeParams(event.target.value) }} />
+              </label>
+              <div className={css.recipeAction}>
+                <button type="button" className={css.secondary}
+                  disabled={busy !== ''} onClick={() => { void loadRecipe() }}>
+                  {busy === 'recipe' ? 'Loading recipe…' : 'Load recipe into draft'}
+                </button>
+                <span className={css.meta}>
+                  {Object.keys(selectedParams).length === 0
+                    ? 'This recipe takes no parameters.'
+                    : `Parameters: ${Object.keys(selectedParams).join(', ')}`}
+                </span>
+              </div>
+            </div>
+          )}
 
         <StepEditor steps={steps} tools={tools} onChange={changeStep}
           onMove={moveStep} onRemove={removeStep} onAdd={addStep}
@@ -621,30 +699,25 @@ export function PipelinePanel(_props: PipelinePanelProps) {
 
         <div className={css.actions}>
           <button type="button" className={css.secondary} disabled={busy !== ''}
-            onClick={() => { void doValidate() }}>
+            onClick={() => { void check(false) }}>
             {busy === 'validating' ? 'Validating…' : 'Validate'}
           </button>
           <button type="button" className={css.secondary} disabled={busy !== ''}
-            onClick={() => { void doPreview() }}>
+            onClick={() => { void check(true) }}>
             {busy === 'previewing' ? 'Previewing…' : 'Preview (dry run)'}
           </button>
           <button type="button" className={css.secondary} disabled={busy !== ''}
-            onClick={() => { void doSave(false) }}>
+            onClick={() => { void doSave() }}>
             {busy === 'saving' ? 'Saving…' : 'Save'}
           </button>
           <button type="button" className={css.primary} disabled={busy !== ''}
-            onClick={() => { void doRun(false) }}>
-            {busy === 'running' ? 'Starting…' : 'Run now'}
+            onClick={() => { void doRun() }}>
+            {busy === 'running' || busy === 'checking-run' ? 'Starting…' : 'Run now'}
           </button>
         </div>
-        {selectedRow?.schedule
-          ? (
-            <p className={css.meta}>
-              {selectedRow.name} is {selectedRow.paused ? 'paused' : 'scheduled'}:
-              pause or resume it from the saved list.
-            </p>
-          )
-          : null}
+        <p className={css.meta}>
+          A run executes the saved version. Save first if the draft changed.
+        </p>
       </section>
 
       <div className={css.live} aria-live="polite">
@@ -664,45 +737,31 @@ export function PipelinePanel(_props: PipelinePanelProps) {
           )}
       </div>
 
-      {validation === null
+      {checked === null
         ? null
         : (
           <section className={css.block} aria-labelledby={`${titleId}-validation`}>
             <h3 className={css.h3} id={`${titleId}-validation`}>Validation</h3>
-            {validation.valid
-              ? <p className={css.ok}>Valid: {validation.steps} steps.</p>
+            {checked.ok
+              ? <p className={css.ok}>Valid.</p>
               : (
                 <ul className={css.problems}>
-                  {validation.violations.map((problem, index) => (
+                  {(checked.violations ?? []).map((problem, index) => (
                     <li key={`${String(index)}-${problem}`}>{problem}</li>
                   ))}
                 </ul>
               )}
-            {validation.warnings.length === 0
+            {(checked.fixes ?? []).length === 0
               ? null
               : (
-                <ul className={css.warnings}>
-                  {validation.warnings.map((warning, index) => (
-                    <li key={`${String(index)}-${warning}`}>{warning}</li>
-                  ))}
-                </ul>
-              )}
-            {validation.scheduleProblems.length === 0
-              ? null
-              : (
-                <ul className={css.problems}>
-                  {validation.scheduleProblems.map((problem, index) => (
-                    <li key={`${String(index)}-${problem}`}>Schedule: {problem}</li>
-                  ))}
-                </ul>
-              )}
-            {validation.destructive.length === 0
-              ? null
-              : (
-                <p className={css.warn}>
-                  Running asks for confirmation: {validation.destructive
-                    .map(step => step.id).join(', ')} change stored data.
-                </p>
+                <div className={css.fix}>
+                  Suggested fixes:
+                  <ul className={css.warnings}>
+                    {(checked.fixes ?? []).map((fix, index) => (
+                      <li key={`${String(index)}-${fix}`}>{fix}</li>
+                    ))}
+                  </ul>
+                </div>
               )}
           </section>
         )}
@@ -712,25 +771,30 @@ export function PipelinePanel(_props: PipelinePanelProps) {
         : (
           <section className={css.block} aria-labelledby={`${titleId}-preview`}>
             <h3 className={css.h3} id={`${titleId}-preview`}>Dry run</h3>
-            {preview.executable
+            {preview.ok
               ? (
                 <ol className={css.previewList}>
-                  {preview.steps.map(step => (
+                  {preview.steps.map((step, index) => (
                     <li key={step.id} className={css.previewStep}>
-                      <span className={css.previewOrder}>{step.order}</span>
+                      <span className={css.previewOrder}>{index + 1}</span>
                       <code className={css.code}>{step.id}</code>
                       <span>{step.tool}{step.action === undefined ? '' : ` · ${step.action}`}</span>
-                      {step.dependsOn.length === 0
+                      {step.depends_on.length === 0
                         ? null
-                        : <span className={css.meta}>after {step.dependsOn.join(', ')}</span>}
-                      {step.destructive ? <span className={css.badge}>confirm</span> : null}
+                        : <span className={css.meta}>after {step.depends_on.join(', ')}</span>}
+                      {step.mutation ? <span className={css.badge}>writes</span> : null}
+                      {step.confirm ? <span className={css.badge}>confirm</span> : null}
+                      {step.requires_harness ? <span className={css.badge}>harness</span> : null}
                     </li>
                   ))}
                 </ol>
               )
               : <p className={css.warn}>Not runnable yet; validation names what is missing.</p>}
-            {preview.requiresConfirmation
+            {preview.summary.needs_approval
               ? <p className={css.warn}>Run now will ask you to confirm the steps that change data.</p>
+              : null}
+            {preview.next_run
+              ? <p className={css.meta}>Next scheduled run: {preview.next_run}</p>
               : null}
           </section>
         )}
@@ -747,7 +811,9 @@ export function PipelinePanel(_props: PipelinePanelProps) {
                   ? 'Finished.'
                   : run.status === 'awaiting_harness'
                     ? 'Waiting for the harness to run a step.'
-                    : `Run ended: ${run.status}.`}
+                    : run.status === 'awaiting_approval'
+                      ? 'Waiting for approval of a step.'
+                      : `Run ended: ${run.status}.`}
             </p>
             {run.result?.reason === undefined
               ? null
@@ -782,28 +848,25 @@ export function PipelinePanel(_props: PipelinePanelProps) {
                 {confirm.kind === 'run'
                   ? (
                     <>
-                      <p>These steps change or remove stored data:</p>
+                      <p>These saved steps change or remove stored data:</p>
                       <ul className={css.problems}>
-                        {confirm.destructive.map(step => (
+                        {confirm.steps.map(step => (
                           <li key={step.id}>
                             <code>{step.id}</code> {step.tool}
                             {step.action === undefined ? '' : ` · ${step.action}`}
-                            {' — '}{step.why}
                           </li>
                         ))}
                       </ul>
                     </>
                   )
-                  : confirm.kind === 'save'
-                    ? <p>{confirm.name} already exists. Replacing it cannot be undone.</p>
-                    : <p>{confirm.name} and its schedule will be deleted. This cannot be undone.</p>}
+                  : <p>{confirm.name} will be deleted. Its saved history stays with the engine.</p>}
               </div>
               <div className={css.dialogActions}>
                 <button type="button" className={css.secondary}
                   onClick={closeConfirm}>Cancel</button>
                 <button type="button" className={css.danger} ref={confirmButton}
                   onClick={confirmAction}>
-                  {confirm.kind === 'run' ? 'Run it' : confirm.kind === 'save' ? 'Replace' : 'Delete'}
+                  {confirm.kind === 'run' ? 'Run it' : 'Delete'}
                 </button>
               </div>
             </div>

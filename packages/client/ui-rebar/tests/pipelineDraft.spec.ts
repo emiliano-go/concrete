@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  argsProblem, blankStep, draftPipeline, nextStepId, parseArgs, recipeSteps,
+  argsProblem, blankStep, draftPipeline, nextStepId, parseArgs,
   scheduleOfFields, scheduleToFields, splitRefs, stepToDraft,
   type ScheduleFields, type StepDraft,
 } from '../src/client/pipelineDraft.ts'
@@ -73,16 +73,6 @@ describe('dependencies and ids', () => {
     expect(draft.id).toBe('s1')
     expect(draft.dependsOn).toBe('s0')
     expect(JSON.parse(draft.args)).toEqual({ item: 'milk' })
-  })
-})
-
-describe('a recipe', () => {
-  it('becomes chained rows with empty arguments', () => {
-    const rows = recipeSteps({ name: 'suggested_1', count: 3,
-      steps: [{ tool: 'shopping', action: 'create' }, { tool: 'shopping' }] })
-    expect(rows.map(row => row.id)).toEqual(['s1', 's2'])
-    expect(rows[1]?.dependsOn).toBe('s1')
-    expect(rows[0]?.args).toBe('{}')
   })
 })
 

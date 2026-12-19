@@ -302,6 +302,13 @@
   min-width: 0;
 }
 
+.recipeAction {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .actions {
   display: flex;
   gap: 6px;

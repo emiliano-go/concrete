@@ -10,7 +10,6 @@ import type {
   Pipeline,
   PipelineSchedule,
   PipelineStep,
-  PipelineSuggestion,
 } from './pipelineApi.ts'
 
 /** One step as the form holds it: every field is the text the person sees. */
@@ -231,26 +230,6 @@ export function argsProblem(
     if (parsed.problem !== undefined) return { index, problem: parsed.problem }
   }
   return null
-}
-
-/**
- * A suggested recipe as form rows.
- * @param suggestion - the journal's sequence.
- * @returns rows with empty arguments, chained in order.
- */
-export function recipeSteps(suggestion: PipelineSuggestion): StepDraft[] {
-  const out: StepDraft[] = []
-  for (const [index, step] of suggestion.steps.entries()) {
-    out.push({
-      key: draftKey(),
-      id: `s${String(index + 1)}`,
-      tool: step.tool,
-      action: step.action ?? '',
-      args: '{}',
-      dependsOn: index === 0 ? '' : `s${String(index)}`,
-    })
-  }
-  return out
 }
 
 /** The browser's zone, or UTC. */
