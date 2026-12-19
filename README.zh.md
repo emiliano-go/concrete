@@ -19,7 +19,7 @@ Rebar 是 rebar 模型的 harness：一个个人模型，其规则负责路由�
 网络与工具包位于不同仓库：
 
 - [emiliano-go/rebar](https://github.com/emiliano-go/rebar)：网络、语法、意图解码器、基准；
-- [emiliano-go/rebar-mcp](https://github.com/emiliano-go/rebar-mcp)：27 个记录工具及其 MCP 服务器，不涉及权重。
+- [emiliano-go/rebar-mcp](https://github.com/emiliano-go/rebar-mcp)：33 个记录工具及其 MCP 服务器，不涉及权重。
 
 ### 数学模型
 
@@ -47,7 +47,7 @@ scripts/rebar-math-setup.sh --lean   # also install Lean through elan
 
 ### 代码模型
 
-[emiliano-go/rebar-code](https://github.com/emiliano-go/rebar-code) 是同一个网络指向源文件：它阅读代码库并针对它写代码。bundle 为它携带一行 `mcp-server-rebar-code`，因此会话看到六个工具：
+[emiliano-go/rebar-code](https://github.com/emiliano-go/rebar-code) 是同一个网络指向源文件：它阅读代码库并针对它写代码。bundle 为它携带一行 `mcp-server-rebar-code`，因此会话看到八个工具：
 
 | 工具 | 它是什么 |
 |---|---|
@@ -57,8 +57,10 @@ scripts/rebar-math-setup.sh --lean   # also install Lean through elan
 | `code_explain` | 一段代码做什么，用文字说明 |
 | `code_scaffold` | 新文件的骨架，来自一个路径和一个名称 |
 | `code_generate` | 根据指令，针对给定的文件写出代码 |
+| `code_run` | 在有界沙箱中运行片段、测试或构建 |
+| `code_search` | 在文件或目录树中搜索文本或正则 |
 
-`code_review` 是面对不是自己写的文件时该用的那个：它按重要程度报告问题，且不改变任何东西。`code_generate` 是它背后的通用调用，另外四个是先问更窄问题的方式。
+`code_review` 是面对不是自己写的文件时该用的那个：它按重要程度报告问题，且不改变任何东西。`code_generate` 是它背后的通用调用，另外六个是先问更窄问题的方式。
 
 ```sh
 scripts/rebar-code-setup.sh          # clone it, then report what is missing

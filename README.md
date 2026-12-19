@@ -19,7 +19,7 @@ What the plugin adds, in the composer and in the session:
 The network and the tool package live in separate repositories:
 
 - [emiliano-go/rebar](https://github.com/emiliano-go/rebar): the network, the grammars, the intent decoder, the benchmarks;
-- [emiliano-go/rebar-mcp](https://github.com/emiliano-go/rebar-mcp): the twenty-seven record tools and their MCP server, with no weights in sight.
+- [emiliano-go/rebar-mcp](https://github.com/emiliano-go/rebar-mcp): the thirty-three record tools and their MCP server, with no weights in sight.
 
 ### The math model
 
@@ -47,7 +47,7 @@ Both surfaces typeset: a trace keeps the thinking it summarizes above the flowch
 
 ### The code model
 
-[emiliano-go/rebar-code](https://github.com/emiliano-go/rebar-code) is the same network pointed at source files: it reads a codebase and writes code against it. The bundle carries one row for it, `mcp-server-rebar-code`, so a session sees six tools:
+[emiliano-go/rebar-code](https://github.com/emiliano-go/rebar-code) is the same network pointed at source files: it reads a codebase and writes code against it. The bundle carries one row for it, `mcp-server-rebar-code`, so a session sees eight tools:
 
 | Tool | What it is |
 |---|---|
@@ -57,8 +57,10 @@ Both surfaces typeset: a trace keeps the thinking it summarizes above the flowch
 | `code_explain` | what a piece of code does, in words |
 | `code_scaffold` | a new file's skeleton, from a path and a name |
 | `code_generate` | write code from an instruction, against the files it is given |
+| `code_run` | run a snippet, test or build in a bounded sandbox |
+| `code_search` | text or regex matches across a file or a tree |
 
-`code_review` is the one to reach for on a file you did not write: it reports what is wrong in the order that matters, and it changes nothing. `code_generate` is the general call behind it, and the other four are the ways to ask a narrower question first.
+`code_review` is the one to reach for on a file you did not write: it reports what is wrong in the order that matters, and it changes nothing. `code_generate` is the general call behind it, and the other six are the ways to ask a narrower question first.
 
 ```sh
 scripts/rebar-code-setup.sh          # clone it, then report what is missing
