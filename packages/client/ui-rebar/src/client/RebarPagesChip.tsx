@@ -15,7 +15,7 @@ import { registerDraftSink } from './pagesBridge.ts'
 import css from './RebarPagesChip.module.css'
 
 /** Full props of the composer's pages chip. */
-export type RebarPagesChipProps = PropsRuntime<'conversation.input.left'>
+type RebarPagesChipProps = PropsRuntime<'conversation.input.left'>
 
 /**
  * Offer the page layer from the composer, and lend it the editor.

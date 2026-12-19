@@ -25,7 +25,7 @@ export interface RebarTool {
 }
 
 /** A heading over a few related tools. */
-export interface RebarToolGroup {
+interface RebarToolGroup {
   /** What this handful has in common. */
   readonly title: string
   /** The tools under it. */

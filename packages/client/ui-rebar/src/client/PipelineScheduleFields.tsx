@@ -10,7 +10,7 @@ import { localZone, WEEKDAYS, type ScheduleFields } from './pipelineDraft.ts'
 import css from './PipelineForm.module.css'
 
 /** What the schedule section needs from its owner. */
-export interface ScheduleFieldsProps {
+interface ScheduleFieldsProps {
   readonly fields: ScheduleFields
   readonly onChange: (patch: Partial<ScheduleFields>) => void
   readonly disabled: boolean

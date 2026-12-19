@@ -8,7 +8,7 @@
  */
 
 /** What a page needs from the composer: put this text in the editor. */
-export type DraftSink = (text: string) => void
+type DraftSink = (text: string) => void
 
 let sink: DraftSink | null = null
 

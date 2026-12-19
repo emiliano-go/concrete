@@ -9,7 +9,7 @@ import { memo, useEffect, useState } from 'react'
 import type { HocShare, PropsRuntime, SlotMap } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './RebarTrace.module.css'
 
-export type MermaidFenceProps = PropsRuntime<'conversation.chat.markdown.fence'>
+type MermaidFenceProps = PropsRuntime<'conversation.chat.markdown.fence'>
   & HocShare<SlotMap['conversation.chat.markdown.fence']>
 
 const MERMAID_START = new RegExp(

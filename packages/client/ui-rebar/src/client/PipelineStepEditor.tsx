@@ -11,7 +11,7 @@ import { parseArgs, type StepDraft } from './pipelineDraft.ts'
 import css from './PipelineForm.module.css'
 
 /** What the editor needs from its owner. */
-export interface StepEditorProps {
+interface StepEditorProps {
   readonly steps: readonly StepDraft[]
   readonly tools: readonly string[]
   readonly onChange: (index: number, patch: Partial<Omit<StepDraft, 'key'>>) => void

@@ -43,7 +43,7 @@ export interface Pipeline {
 }
 
 /** One step in the engine's dry run. */
-export interface PreviewStep {
+interface PreviewStep {
   readonly id: string
   readonly tool: string
   readonly action?: string
@@ -60,7 +60,7 @@ export interface PreviewStep {
 }
 
 /** What the dry run says about a pipeline as a whole. */
-export interface PreviewSummary {
+interface PreviewSummary {
   readonly steps: number
   readonly mutations: number
   readonly destructive: readonly string[]
@@ -105,7 +105,7 @@ export interface PipelineSummary {
 }
 
 /** The list read. */
-export interface PipelineList {
+interface PipelineList {
   readonly pipelines: readonly PipelineSummary[]
   readonly templates: readonly PipelineTemplate[]
   readonly timezone?: string
@@ -114,7 +114,7 @@ export interface PipelineList {
 }
 
 /** One saved pipeline with its preview, history and tick state. */
-export interface PipelineDetail {
+interface PipelineDetail {
   readonly pipeline: Pipeline
   readonly preview: PipelinePreview
   readonly history: readonly string[]
@@ -138,7 +138,7 @@ export interface PipelineChecked {
 }
 
 /** The answer to a save or update. */
-export interface PipelineSaved {
+interface PipelineSaved {
   readonly ok?: boolean
   readonly pipeline: Pipeline
   readonly path: string
@@ -167,7 +167,7 @@ export interface RunRecord {
 }
 
 /** The answer to starting a run: the engine runs it and answers the result. */
-export interface RunStarted {
+interface RunStarted {
   readonly pipeline?: string
   readonly status?: string
   readonly results?: Readonly<Record<string, string>>
@@ -179,7 +179,7 @@ export interface RunStarted {
 }
 
 /** The answer to a pause or resume. */
-export interface PipelinePaused {
+interface PipelinePaused {
   readonly paused: boolean
   readonly state?: Readonly<Record<string, unknown>>
   readonly pipeline: { readonly name: string; readonly schedule?: PipelineSchedule | null }

@@ -166,7 +166,7 @@ export interface OrgSettingsDraft {
 }
 
 /** The engine paths this client calls; every one may be overridden. */
-export interface OrgApiEndpoints {
+interface OrgApiEndpoints {
   /** Who the reader is, with their organisations. */
   readonly me: string
   /** List and create organisations; every per-organisation path hangs off it. */
@@ -246,7 +246,7 @@ function orgBase(): string {
  * @returns the id.
  * @throws OrgApiError when neither names one.
  */
-export function activeOrgId(orgId = ''): string {
+function activeOrgId(orgId = ''): string {
   const id = orgId.trim() !== '' ? orgId.trim() : readSelectedOrg()
   if (id === '') throw new OrgApiError('invalid', 'choose an organization first')
   return id
@@ -264,10 +264,10 @@ export function orgPath(orgId = '', sub = ''): string {
 }
 
 /** How long one organisation request waits before it is reported as a timeout. */
-export const ORG_TIMEOUT_MS = 8000
+const ORG_TIMEOUT_MS = 8000
 
 /** What kind of failure an organisation request had. */
-export type OrgErrorKind =
+type OrgErrorKind =
   /** The engine does not serve this surface (404, 405, 501). */
   | 'unsupported'
   /** The engine wants a credential the browser did not present (401). */
@@ -411,7 +411,7 @@ export function profileOf(value: unknown, fallbackId = 'default'): OrgProfile {
  * @param profile - the profile the same answer carried.
  * @returns the report, with completion derived when the engine omits it.
  */
-export function onboardingOf(value: unknown, profile: OrgProfile): OrgOnboarding {
+function onboardingOf(value: unknown, profile: OrgProfile): OrgOnboarding {
   const outer = objectOf(value) ?? {}
   const record = objectOf(outer.onboarding) ?? outer
   const steps = Object.keys(stepMapOf(record.steps)).length === 0
@@ -1043,7 +1043,7 @@ export async function listUsers(signal?: AbortSignal): Promise<readonly Director
 }
 
 /** The profile fields a reader may change on their own account. */
-export interface ProfileDraft {
+interface ProfileDraft {
   readonly displayName?: string
   readonly email?: string
   readonly locale?: string

@@ -9,7 +9,7 @@
  */
 
 /** One argument a code tool takes. */
-export type CodeArg = {
+type CodeArg = {
   /** The argument's wire name. */
   readonly name: string
   /** Whether the call fails without it. */

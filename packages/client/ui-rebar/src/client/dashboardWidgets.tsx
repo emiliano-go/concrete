@@ -7,7 +7,7 @@ import { ConnectionsWidget } from './ConnectionsWidget.tsx'
 import { ProactiveWidget } from './ProactiveWidget.tsx'
 
 /** One overview widget. */
-export interface DashboardWidget {
+interface DashboardWidget {
   readonly id: string
   readonly order: number
   readonly component: ComponentType

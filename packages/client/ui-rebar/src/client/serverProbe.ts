@@ -20,7 +20,7 @@ import { normalizeServerUrl } from './serverUrl.ts'
 export type CheckState = 'ok' | 'warn' | 'fail' | 'skip'
 
 /** One line of the connection report. */
-export interface ServerCheck {
+interface ServerCheck {
   readonly id: 'health' | 'capabilities' | 'auth' | 'oidc'
   readonly label: string
   readonly state: CheckState
@@ -47,7 +47,7 @@ export interface ServerProbeResult {
 }
 
 /** What a probe may be given. */
-export interface ProbeOptions {
+interface ProbeOptions {
   readonly fetch?: typeof fetch
   readonly signal?: AbortSignal
   readonly timeoutMs?: number

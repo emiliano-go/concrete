@@ -47,7 +47,7 @@ import { writePref } from './prefs.ts'
 import { writeServerUrl } from './serverUrl.ts'
 
 /** What the wizard needs from its owner. */
-export interface OnboardingOptions {
+interface OnboardingOptions {
   /** Called after a successful finish, so the frame can refresh identity. */
   readonly onFinished?: () => void
   /** Called when the wizard leaves the screen. */

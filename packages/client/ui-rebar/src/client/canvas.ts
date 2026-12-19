@@ -8,7 +8,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { ORGAN_ORIGIN, ORGAN_UI_HEADERS } from './organ.ts'
 
-export interface CanvasProfile {
+interface CanvasProfile {
   readonly id?: unknown
   readonly name?: string
   readonly shortName?: string
@@ -26,14 +26,14 @@ export interface CanvasItem {
   readonly url: string
 }
 
-export interface CanvasConnection {
+interface CanvasConnection {
   readonly connected: boolean
   readonly baseUrl: string
   readonly profile: CanvasProfile | null
   readonly connectedAt: string
 }
 
-export interface CanvasState {
+interface CanvasState {
   readonly status: 'idle' | 'loading' | 'ready' | 'error'
   readonly connection: CanvasConnection | null
   readonly items: readonly CanvasItem[]
