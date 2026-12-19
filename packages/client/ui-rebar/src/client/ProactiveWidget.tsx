@@ -458,8 +458,9 @@ export function ProactiveWidget() {
   }
 
   const saveQuiet = async (): Promise<void> => {
-    await post('/v1/rebar/proactive/settings', { quiet_hours: quiet })
-    setQuietDraft(null)
+    // Keep the edit when the write is refused: dropping it would put the old
+    // value back under the error and lose what the reader typed.
+    if (await post('/v1/rebar/proactive/settings', { quiet_hours: quiet })) setQuietDraft(null)
   }
 
   const sendFeedback = useCallback(async (item: BriefItem, signal: string): Promise<void> => {

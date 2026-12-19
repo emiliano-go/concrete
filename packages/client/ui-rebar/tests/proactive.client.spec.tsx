@@ -278,6 +278,21 @@ describe('the proactive panel', () => {
     })
   })
 
+  it('keeps the quiet-hours edit on screen when the write is refused', async () => {
+    route({
+      '/v1/rebar/proactive': stateOf(),
+      '/v1/rebar/proactive/settings': (init?: RequestInit) => (init?.method === 'POST'
+        ? answer({ error: { message: 'admin only' } }, 403)
+        : answer(stateOf())),
+    })
+    render(<ProactiveWidget />)
+    fireEvent.click(await screen.findByLabelText('Hold non-urgent notifications'))
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '23:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save quiet hours' }))
+    expect(await screen.findByText(/admin only/)).toBeTruthy()
+    expect((screen.getByLabelText('From') as HTMLInputElement).value).toBe('23:00')
+  })
+
   it('saves quiet hours as one settings write', async () => {
     route({
       '/v1/rebar/proactive': stateOf(),
