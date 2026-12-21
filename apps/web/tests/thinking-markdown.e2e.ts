@@ -141,6 +141,8 @@ describe('web e2e: secondary Thinking Markdown', () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-thinking-markdown'))
     const thinking = page.locator('[data-variant="think"]')
     const toggle = thinking.getByRole('button').first()
+    // The trace starts open; the summary style lives on the collapsed header.
+    await toggle.click()
     const summary = thinking.locator('[class*="summaryText"]')
     const summaryStyle = await summary.evaluate((element) => {
       const style = getComputedStyle(element)

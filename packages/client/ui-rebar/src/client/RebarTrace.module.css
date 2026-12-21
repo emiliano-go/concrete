@@ -489,6 +489,32 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The file changes a trace carries: a section title in the trace's own
+   rhythm, over the shared diff card. Unlike the other sections this one is
+   not a disclosure: a recorded change is evidence, not a detail to hide. */
+.diffSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+  padding-top: 6px;
+  animation: trace-rise 0.32s var(--trace-ease) both;
+}
+
+.diffTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.diffBlock {
+  min-width: 0;
+}
+
 .evidenceList {
   display: flex;
   flex-wrap: wrap;

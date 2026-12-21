@@ -136,6 +136,8 @@ it.each(['plain', 'signature'])('shows completed paragraph first lines with a ri
       expect(await reasoning.getAttribute('data-preview')).toBeNull()
       expect(await reasoning.textContent()).not.toContain('metadata.payload')
 
+      // The preview belongs to the collapsed header; the trace starts open.
+      await reasoning.getByRole('button').click()
       first.proceed.resolve(undefined)
       await second.arrived.promise
       const preview = reasoning.locator('[data-streaming]:not([inert] *)')

@@ -1,5 +1,5 @@
 /** Assistant reasoning disclosure, independent of Tool-call presentation. */
-import { memo, useMemo } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { DisclosureRow, IconThinkOutlineRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ChatViewSlotProps, UseDisclosure, UsePresentation } from '../contract/slots.ts'
@@ -33,15 +33,18 @@ function latestCompletedParagraphFirstLine(text: string): string {
 }
 
 /**
- * Render one assistant reasoning block collapsed until the reader opens it. The
- * collapsed summary omits double-asterisk markers; expanded content renders
- * the complete Markdown with secondary typography. A streaming preview advances
- * when a paragraph's first line completes. Mode changes toggle CSS display without unmounting
- * collapsed summaries. The Body Slot receives both original and display-ready text.
+ * Render one assistant reasoning block open by default: the trace is content,
+ * not a peek, so it is visible without a click and only the reader's own toggle
+ * closes it. The collapsed summary omits double-asterisk markers; the open body
+ * renders the complete Markdown with secondary typography. A streaming preview
+ * advances when a paragraph's first line completes. Mode changes toggle CSS
+ * display without unmounting collapsed summaries. The Body Slot receives both
+ * original and display-ready text.
  * @param props.text - complete or streaming reasoning text.
  * @param props.running - whether this block is the streaming tail.
  * @param props.usePresentation - live display-policy selector for this reasoning row.
- * @param props.useDisclosure - independent open state with enclosing-Turn resets.
+ * @param props.useDisclosure - independent disclosure state; the row starts
+ *   open, so its enclosing-Turn reset never hides a trace the reader was shown.
  * @param props.renderSlot - framework renderer for the standard reasoning Body Slot.
  * @param props.t - conversation locale seat for the disclosure and running status.
  * @returns the reasoning disclosure.
@@ -56,7 +59,15 @@ export const ReasoningRow = memo(function ReasoningRow({
   usePresentation: UsePresentation
   t: ChatViewSlotProps['t']
 } & Pick<PropsRenderSlots<'conversation.chat.reasoning.body'>, 'renderSlot'>) {
-  const { expanded, toggle } = useDisclosure()
+  // The shared hook keeps its bookkeeping (and any enclosing-Turn reset), but
+  // this row owns its visible state: it starts open, and a reset must not fold
+  // a trace back behind a click.
+  const { toggle: toggleShared } = useDisclosure()
+  const [expanded, setExpanded] = useState(true)
+  const toggle = useCallback(() => {
+    setExpanded(open => !open)
+    toggleShared()
+  }, [toggleShared])
   const { text, hidden } = useMemo(() => {
     const text = reasoningText(rawText)
     return { text, hidden: text !== rawText && text.trim() === '' }
@@ -78,11 +89,18 @@ export const ReasoningRow = memo(function ReasoningRow({
       {running ? <WorkingDots /> : undefined}
     </>
   ), [running, summary])
+  const body = useMemo(
+    () => expanded ? renderSlot('conversation.chat.reasoning.body', { rawText, text, running }) : undefined,
+    [expanded, renderSlot, running, rawText, text],
+  )
+  // An open row whose body slot draws nothing keeps its one-line summary
+  // instead of going blank; a normal body owns the text and the summary folds.
+  const emptyBody = expanded && (body === null || body === undefined || body === false || body === '')
   const content = useMemo(() => expanded ? (
     <div className={css.thinkBody} data-text-interaction-source={textInteractionSource && !running ? '' : undefined}>
-      {renderSlot('conversation.chat.reasoning.body', { rawText, text, running })}
+      {body}
     </div>
-  ) : undefined, [expanded, renderSlot, running, rawText, text, textInteractionSource])
+  ) : undefined, [body, expanded, textInteractionSource, running])
 
   if (hidden) return null
 
@@ -92,7 +110,7 @@ export const ReasoningRow = memo(function ReasoningRow({
       data-variant="think"
       data-state={running ? 'running' : 'ok'}
       data-expanded={expanded || undefined}
-      data-preview={preview || undefined}
+      data-preview={preview || emptyBody || undefined}
     >
       {running && <span className={a11yCss.visuallyHidden}>{t('row.running')}</span>}
       <DisclosureRow
@@ -105,6 +123,7 @@ export const ReasoningRow = memo(function ReasoningRow({
         open={expanded}
         expandable
         expandOnRowClick
+        keepContentWhenOpen={emptyBody}
         onToggle={toggle}
         collapsedContent={collapsedContent}
       >

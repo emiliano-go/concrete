@@ -15,6 +15,8 @@ export interface RebarTraceEvent {
   readonly note?: string
   readonly tool?: string
   readonly action?: string
+  /** File changes this step made, when the organ records them. */
+  readonly diffs?: readonly RebarTraceDiff[]
   readonly [key: string]: unknown
 }
 
@@ -53,7 +55,19 @@ interface RebarTraceStep {
   readonly tool?: string
   readonly action?: string
   readonly ms?: number
+  readonly diffs?: readonly RebarTraceDiff[]
   readonly [key: string]: unknown
+}
+
+/**
+ * One file change a trace carries, in the shared diff card's vocabulary:
+ * the path as the tool recorded it, the prior content (null when the file did
+ * not exist) and the content after the change.
+ */
+export interface RebarTraceDiff {
+  readonly path: string
+  readonly oldText: string | null
+  readonly newText: string
 }
 
 /** One source the answer was built from. */
@@ -99,6 +113,8 @@ export interface RebarTrace {
   readonly uncertainty?: RebarTraceUncertainty
   readonly verification?: RebarTraceVerification
   readonly answer?: RebarTraceAnswer
+  /** File changes the document records outside its events. */
+  readonly diffs?: readonly RebarTraceDiff[]
   readonly omitted_steps?: number
   readonly omitted_note?: string
 }
@@ -133,8 +149,10 @@ export function parseLoomTrace(raw: string | undefined): RebarTrace | undefined 
   if (typeof value !== 'object' || value === null) return undefined
   const record = value as Record<string, unknown>
   if (!Array.isArray(record.events) || record.events.length === 0) return undefined
+  const events = record.events.map(normalizedRecord).filter((event): event is RebarTraceEvent => event !== undefined)
+  if (events.length === 0) return undefined
   return {
-    events: record.events as readonly RebarTraceEvent[],
+    events,
     ui: Array.isArray(record.ui) ? (record.ui as readonly RebarUiAffordance[]) : [],
     ...documentFields(record),
   }
@@ -148,6 +166,103 @@ function objectField(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? value as Record<string, unknown>
     : undefined
+}
+
+/** Strip a unified-diff path prefix and any trailing timestamp column. */
+function diffPath(value: string): string {
+  const path = (value.trim().split('\t')[0] ?? '').trim()
+  return path === '/dev/null' ? '' : path.replace(/^[ab]\//, '')
+}
+
+/**
+ * Read a unified diff into one card hunk. The old and new sides are rebuilt
+ * from the hunk lines (context belongs to both sides); a `/dev/null` header
+ * means that side did not exist. A patch with no file header or no hunk lines
+ * is not a change and is dropped.
+ */
+function unifiedDiff(text: string): RebarTraceDiff | undefined {
+  let from = ''
+  let to = ''
+  let inHunk = false
+  const oldLines: string[] = []
+  const newLines: string[] = []
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith('--- ')) {
+      from = diffPath(line.slice(4))
+      inHunk = false
+      continue
+    }
+    if (line.startsWith('+++ ')) {
+      to = diffPath(line.slice(4))
+      inHunk = false
+      continue
+    }
+    if (line.startsWith('@@')) {
+      inHunk = true
+      continue
+    }
+    if (!inHunk || line.startsWith('\\')) continue
+    if (line.startsWith('+')) newLines.push(line.slice(1))
+    else if (line.startsWith('-')) oldLines.push(line.slice(1))
+    else if (line.startsWith(' ') || line === '') {
+      oldLines.push(line.slice(1))
+      newLines.push(line.slice(1))
+    }
+  }
+  const path = to !== '' ? to : from
+  if (path === '' || (oldLines.length === 0 && newLines.length === 0)) return undefined
+  return { path, oldText: from === '' ? null : oldLines.join('\n'), newText: newLines.join('\n') }
+}
+
+/**
+ * Read one file change from the document's diff vocabulary: the shared card
+ * shape (`path`/`oldText`/`newText`), a unified patch string, or an object
+ * carrying a patch under `patch`/`diff`.
+ */
+function diffEntry(value: unknown): RebarTraceDiff | undefined {
+  if (typeof value === 'string') return unifiedDiff(value)
+  const record = objectField(value)
+  if (record === undefined) return undefined
+  const path = textField(record.path) ?? textField(record.file) ?? textField(record.filename)
+  const newText = typeof record.newText === 'string' ? record.newText
+    : typeof record.new === 'string' ? record.new
+      : typeof record.after === 'string' ? record.after : undefined
+  if (path !== undefined && newText !== undefined) {
+    const oldText = typeof record.oldText === 'string' ? record.oldText
+      : typeof record.old === 'string' ? record.old
+        : typeof record.before === 'string' ? record.before : null
+    return { path, oldText, newText }
+  }
+  const patch = textField(record.patch) ?? textField(record.diff)
+  return patch === undefined ? undefined : unifiedDiff(patch)
+}
+
+/** Every well-formed change in an array (or one value), or undefined when none is usable. */
+function diffField(value: unknown): RebarTraceDiff[] | undefined {
+  const entries = Array.isArray(value) ? value : [value]
+  const out = entries
+    .map(diffEntry)
+    .filter((entry): entry is RebarTraceDiff => entry !== undefined)
+  return out.length === 0 ? undefined : out
+}
+
+/** A change carried under one event's own payload (`data`, `result`, or `tool`). */
+function nestedDiffs(record: Record<string, unknown>): RebarTraceDiff[] | undefined {
+  for (const key of ['data', 'result', 'tool']) {
+    const nested = objectField(record[key])
+    if (nested === undefined) continue
+    const diffs = diffField(nested.diffs) ?? diffField(nested.diff)
+    if (diffs !== undefined) return diffs
+  }
+  return undefined
+}
+
+/** One recorded object with its diff fields normalized, keeping every other field. */
+function normalizedRecord(value: unknown): Record<string, unknown> | undefined {
+  const record = objectField(value)
+  if (record === undefined) return undefined
+  const diffs = diffField(record.diffs) ?? diffField(record.diff) ?? nestedDiffs(record)
+  return diffs === undefined ? record : { ...record, diffs }
 }
 
 /** The goal, field by field: each value is read only at its declared type,
@@ -206,7 +321,9 @@ function documentFields(record: Record<string, unknown>): Partial<RebarTrace> {
   const goal = goalField(record.goal)
   if (goal !== undefined) out.goal = goal
   if (Array.isArray(record.outline)) out.outline = record.outline
-  if (Array.isArray(record.steps)) out.steps = record.steps
+  if (Array.isArray(record.steps)) {
+    out.steps = record.steps.map(normalizedRecord).filter((step): step is RebarTraceStep => step !== undefined)
+  }
   if (Array.isArray(record.evidence)) out.evidence = record.evidence
   if (Array.isArray(record.assumptions)) {
     out.assumptions = record.assumptions.filter((a): a is string => typeof a === 'string')
@@ -217,9 +334,33 @@ function documentFields(record: Record<string, unknown>): Partial<RebarTrace> {
   if (verification !== undefined) out.verification = verification
   const answer = answerField(record.answer)
   if (answer !== undefined) out.answer = answer
+  const diffs = diffField(record.diffs) ?? diffField(record.diff)
+  if (diffs !== undefined) out.diffs = diffs
   if (typeof record.omitted_steps === 'number') out.omitted_steps = record.omitted_steps
   const omittedNote = textField(record.omitted_note)
   if (omittedNote !== undefined) out.omitted_note = omittedNote
+  return out
+}
+
+/**
+ * Every file change the trace carries, in document order and without repeats:
+ * the document's own diffs first, then event and step diffs. A step and its
+ * event commonly repeat the same change, so identity is path plus both sides.
+ * @param trace - parsed trace.
+ * @returns the changes the diff section draws; empty when the trace carries none.
+ */
+export function traceDiffs(trace: RebarTrace): RebarTraceDiff[] {
+  const seen = new Set<string>()
+  const out: RebarTraceDiff[] = []
+  const add = (diff: RebarTraceDiff): void => {
+    const key = `${diff.path}\u0000${diff.oldText ?? ''}\u0000${diff.newText}`
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push(diff)
+  }
+  for (const diff of trace.diffs ?? []) add(diff)
+  for (const event of trace.events) for (const diff of event.diffs ?? []) add(diff)
+  for (const step of trace.steps ?? []) for (const diff of step.diffs ?? []) add(diff)
   return out
 }
 

@@ -15,11 +15,16 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { DiffBlock } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useGateVanish } from './gateState.ts'
 import { markGateAnswer } from './gateAnswer.ts'
+import { REBAR_DIFF_LABELS } from './diffLabels.ts'
 import { externalHref } from './links.ts'
-import { answerTone, parseLoomTrace, parseTraceText, readableReasoning, toneOf, verificationTone, type RebarTrace, type RebarTraceEvent, type RebarTraceEvidence, type RebarUiAffordance } from './trace.ts'
+import { answerTone, parseLoomTrace, parseTraceText, readableReasoning, toneOf, traceDiffs, verificationTone, type RebarTrace, type RebarTraceEvent, type RebarTraceEvidence, type RebarUiAffordance } from './trace.ts'
 import css from './RebarTrace.module.css'
+
+/** Body lines a trace diff shows before its own fold control takes over. */
+const TRACE_DIFF_MAX_LINES = 12
 
 /**
  * How a step names itself on screen.
@@ -111,6 +116,11 @@ function RebarTraceFlow({ trace, thinking, running, draft, renderMarkdown, input
   const uncertainty = trace.uncertainty
   const assumptions = trace.assumptions ?? []
   const evidence = useMemo(() => unclaimedEvidence(trace), [trace])
+  const diffs = useMemo(() => traceDiffs(trace), [trace])
+  const diffHunks = useMemo(
+    () => diffs.map(({ path, oldText, newText }) => ({ path, oldText, newText })),
+    [diffs],
+  )
   const stepByIndex = useMemo(
     () => new Map((trace.steps ?? []).map(step => [step.index, step])),
     [trace.steps],
@@ -165,6 +175,22 @@ function RebarTraceFlow({ trace, thinking, running, draft, renderMarkdown, input
           <div className={css.sectionMeta}>{trace.omitted_note}</div>
         )}
       </Disclosure>
+      {diffHunks.length === 0 ? undefined : (
+        <div className={css.diffSection} data-rebar-diff>
+          <div className={css.diffTitle}>
+            Changes
+            <span className={css.sectionMeta}>
+              {diffHunks.length === 1 ? '1 file' : `${diffHunks.length} files`}
+            </span>
+          </div>
+          <DiffBlock
+            diffs={diffHunks}
+            labels={REBAR_DIFF_LABELS}
+            maxLines={TRACE_DIFF_MAX_LINES}
+            className={css.diffBlock}
+          />
+        </div>
+      )}
       {evidence.length === 0 ? undefined : (
         <Disclosure title="Evidence" meta={`${evidence.length}`} kind="evidence">
           <div className={css.evidenceList}>

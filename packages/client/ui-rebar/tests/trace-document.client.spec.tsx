@@ -218,6 +218,57 @@ describe('trace document', () => {
     expect(container.querySelector('ol li')).not.toBeNull()
   })
 
+  it('draws the file changes a trace document carries', () => {
+    const container = body(raw({
+      ...DOCUMENT,
+      diffs: [{ path: 'src/app.ts', oldText: 'const a = 1\n', newText: 'const a = 2\n' }],
+    }))
+    const section = container.querySelector('[data-rebar-diff]')
+    expect(section).not.toBeNull()
+    expect(section?.textContent).toContain('src/app.ts')
+    expect(section?.textContent).toContain('const a = 2')
+  })
+
+  it('reads a unified patch carried on one event', () => {
+    const patch = [
+      '--- a/src/app.ts',
+      '+++ b/src/app.ts',
+      '@@ -1,2 +1,2 @@',
+      ' const keep = true',
+      '-const a = 1',
+      '+const a = 2',
+    ].join('\n')
+    const container = body(raw({}, [{ step: 'edit', verdict: 'done', diff: patch }]))
+    const section = container.querySelector('[data-rebar-diff]')
+    expect(section?.textContent).toContain('src/app.ts')
+    expect(section?.textContent).toContain('const a = 2')
+  })
+
+  it('draws one change once when a step and its event repeat it', () => {
+    const change = { path: 'src/app.ts', oldText: 'a', newText: 'b' }
+    const container = body(raw({
+      ...DOCUMENT,
+      events: [{ step: 'edit', diffs: [change] }],
+      steps: [{ index: 1, diffs: [change] }],
+    }))
+    expect(container.querySelectorAll('[data-rebar-diff] [data-diff]')).toHaveLength(1)
+  })
+
+  it('reads a change carried inside an event payload', () => {
+    const container = body(raw({}, [{
+      step: 'edit',
+      verdict: 'done',
+      data: { diffs: [{ path: 'src/app.ts', oldText: 'a', newText: 'b' }] },
+    }]))
+    expect(container.querySelector('[data-rebar-diff]')?.textContent).toContain('src/app.ts')
+  })
+
+  it('drops malformed diff entries instead of failing the trace', () => {
+    const container = body(raw({ ...DOCUMENT, diffs: ['not a patch', { path: 42, newText: 1 }] }))
+    expect(container.querySelector('[data-rebar-trace]')).not.toBeNull()
+    expect(container.querySelector('[data-rebar-diff]')).toBeNull()
+  })
+
   it('drops malformed document fields instead of failing the trace', () => {
     const container = body(raw({
       goal: 'not an object',

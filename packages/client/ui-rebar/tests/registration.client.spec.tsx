@@ -12,11 +12,13 @@ import { describe, expect, it } from 'vitest'
 import { apply } from '../src/client/index.ts'
 import { CODE_SERVER_PREFIX, CODE_TOOLS, CodeToolView } from '../src/client/CodeToolView.tsx'
 import { MATH_SERVER_PREFIX, MATH_TOOLS, MathToolView } from '../src/client/MathToolView.tsx'
+import { SHELL_TOOLS, ShellToolView } from '../src/client/ShellToolView.tsx'
 
 /** One slot registration, as the plugin made it. */
 interface Entry {
   readonly name: string
   readonly key?: string | undefined
+  readonly priority?: number | undefined
   readonly component: unknown
 }
 
@@ -25,8 +27,8 @@ function registered(): Entry[] {
   const entries: Entry[] = []
   const slots = {
     inject: (_name: string, register: () => unknown) => { register(); return () => undefined },
-    register: (options: { name: string; key?: string }, component: unknown) => {
-      entries.push({ name: options.name, key: options.key, component })
+    register: (options: { name: string; key?: string; priority?: number }, component: unknown) => {
+      entries.push({ name: options.name, key: options.key, priority: options.priority, component })
       return () => undefined
     },
   }
@@ -63,5 +65,15 @@ describe('the rebar plugin', () => {
     const rows = registered().filter(entry => entry.name === 'tool.call.toolview')
     expect(rows.find(entry => entry.key === `${CODE_SERVER_PREFIX}code_review`)?.component).toBe(CodeToolView)
     expect(rows.find(entry => entry.key === `${MATH_SERVER_PREFIX}math_prove`)?.component).toBe(MathToolView)
+  })
+
+  it('registers the shell row for every served shell name, ahead of the generic row', () => {
+    const rows = registered().filter(entry => entry.name === 'tool.call.toolview')
+    for (const tool of SHELL_TOOLS) {
+      const row = rows.find(entry => entry.key === tool)
+      expect(row?.component).toBe(ShellToolView)
+      // Lower priority wins a keyed slot; the generic Bash row registers at 0.
+      expect(row?.priority).toBe(-10)
+    }
   })
 })

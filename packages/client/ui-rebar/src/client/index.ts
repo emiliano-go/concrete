@@ -30,6 +30,7 @@ import { DASHBOARD_PANEL_ID, registerSidebarToggle } from './pagesRoute.ts'
 import { DashboardIcon } from './DashboardIcon.tsx'
 import { RebarRouteSync, type RebarRouteSyncProps } from './RebarRouteSync.tsx'
 import { RebarTraceBody } from './RebarTraceBody.tsx'
+import { SHELL_TOOLS, ShellToolView } from './ShellToolView.tsx'
 import { readCapabilities, readMeetings, readMemory, readTools } from './organ.ts'
 import { setSource, asRows, modelRows, pluginRows, unwrap } from './sources.ts'
 import { MermaidFence } from './MermaidFence.tsx'
@@ -68,6 +69,14 @@ export function apply(ctx: ClientContext): void {
     ctx.effect(() => slots.inject('tool.call.toolview', () => ctx.slots.register({
       name: 'tool.call.toolview', key: `${CODE_SERVER_PREFIX}${tool}`,
     } as never, CodeToolView as never)), `ui-rebar: ${tool} row`)
+  }
+  // The shell is the workspace's write surface, so it gets a row that names
+  // the operation, the directory, and the recorded diff. Priority shadows the
+  // generic Bash row in a Rebar profile; a composition without ui-rebar keeps it.
+  for (const tool of SHELL_TOOLS) {
+    ctx.effect(() => slots.inject('tool.call.toolview', () => ctx.slots.register({
+      name: 'tool.call.toolview', key: tool, priority: -10,
+    } as never, ShellToolView as never)), `ui-rebar: ${tool} row`)
   }
   for (const lang of ['diagram', 'mermaid']) {
     ctx.effect(() => slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
