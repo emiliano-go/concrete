@@ -6,6 +6,7 @@
  * subtle NLI grounding badge and compact latency/engine pill.
  */
 import { memo, type ReactElement } from 'react'
+import { AnswerChips, type AnswerChipAction } from './AnswerChips.tsx'
 import { externalHref } from './links.ts'
 import css from './RebarAnswerCard.module.css'
 
@@ -48,6 +49,8 @@ export interface RebarAnswerCardProps {
   readonly engine?: string | undefined
   /** Invoked when a non-URL (file) source pill is clicked. */
   readonly onSelectSource?: ((source: RebarQuoteSource) => void) | undefined
+  /** Optional silent background follow-up chips rendered under the card. */
+  readonly chips?: readonly AnswerChipAction[] | undefined
   /** Optional extra class name for layout composition. */
   readonly className?: string | undefined
 }
@@ -158,6 +161,7 @@ export const RebarAnswerCard = memo(function RebarAnswerCard({
   latencyMs,
   engine,
   onSelectSource,
+  chips = [],
   className,
 }: RebarAnswerCardProps) {
   const badge = grounding === undefined ? undefined : groundingMeta(grounding)
@@ -211,6 +215,7 @@ export const RebarAnswerCard = memo(function RebarAnswerCard({
           )}
         </footer>
       )}
+      {chips.length === 0 ? null : <AnswerChips ui={chips} />}
     </section>
   )
 })

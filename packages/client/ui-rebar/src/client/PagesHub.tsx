@@ -19,6 +19,7 @@ import { closePage, openPage, type RebarRoute } from './pagesRoute.ts'
 import { TOOL_PICKER, usePref } from './prefs.ts'
 import { useSource, type SourceState } from './sources.ts'
 import { DASHBOARD_WIDGETS } from './dashboardWidgets.tsx'
+import { PersonalOcrCard } from './PersonalOcrCard.tsx'
 import {
   loadDashboardLayout,
   moveWidget,
@@ -1207,8 +1208,11 @@ export function PagesHub() {
           {belowWidgets.length > 0 ? (
             <div className={css.belowFoldZone} data-dashboard-zone="below">
               {renderZone(belowWidgets, 'below')}
+              <PersonalOcrCard />
             </div>
-          ) : null}
+          ) : (
+            <PersonalOcrCard />
+          )}
         </>
       )}
     </div>

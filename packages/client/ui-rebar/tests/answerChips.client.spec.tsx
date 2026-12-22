@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 
 /**
- * Next chips under an answer. A chip is an offer: pressing it writes the
- * exact text into the composer and submits it as a normal visible message.
- * The handoff chip sends the full prompt, never just its label, and the
- * hint says what that send contains.
+ * Silent background action chips under an answer. Clicking a chip sends the
+ * follow-up directly to `POST /v1/chat/completions` without posting a visible
+ * user message bubble into the chat, shows an inline spinner while running,
+ * and renders the returned continuation cleanly inline underneath the chips.
  */
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   AnswerChips,
@@ -16,7 +16,10 @@ import {
   type AnswerChipAction,
 } from '../src/client/AnswerChips.tsx'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const NEXT: AnswerChipAction = { kind: 'next', label: 'Search the web', send: 'web' }
 const HANDOFF: AnswerChipAction = {
@@ -50,21 +53,52 @@ describe('answer chips', () => {
     expect(chipSend(MALFORMED[0]!)).toBeUndefined()
   })
 
-  it('submits a next chip as a normal visible message', () => {
+  it('runs a next chip silently in the background and renders inline continuation', async () => {
     const input = actions()
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Top web result: Rebar docs.' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+
     const { getByText } = render(<AnswerChips ui={[NEXT]} inputActions={input as never} />)
     fireEvent.click(getByText('Search the web'))
-    expect(input.setDraft).toHaveBeenCalledWith('web')
-    expect(input.submit).toHaveBeenCalledWith()
+
+    expect(input.setDraft).not.toHaveBeenCalled()
+    expect(input.submit).not.toHaveBeenCalled()
+
+    await waitFor(() => {
+      expect(getByText('Top web result: Rebar docs.')).toBeTruthy()
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/v1/chat/completions',
+      expect.objectContaining({ method: 'POST' }),
+    )
   })
 
-  it('submits the handoff prompt and says what it sends', () => {
+  it('runs a handoff chip silently with its full prompt and displays its hint', async () => {
     const input = actions()
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: 'Detailed explanation.' } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+
     const { getByText } = render(<AnswerChips ui={[HANDOFF]} inputActions={input as never} />)
     expect(getByText('Sends the question and the evidence.')).toBeTruthy()
     fireEvent.click(getByText('Explain with a model'))
-    expect(input.setDraft).toHaveBeenCalledWith(HANDOFF.prompt)
-    expect(input.submit).toHaveBeenCalledWith()
+
+    expect(input.setDraft).not.toHaveBeenCalled()
+    expect(input.submit).not.toHaveBeenCalled()
+
+    await waitFor(() => {
+      expect(getByText('Detailed explanation.')).toBeTruthy()
+    })
+    const init = fetchMock.mock.calls[0]?.[1]
+    const sent = JSON.parse(String(init?.body ?? '{}')) as { messages?: Array<{ content?: string }> }
+    expect(sent.messages?.[0]?.content).toBe(HANDOFF.prompt)
   })
 
   it('falls back to the built-in handoff hint', () => {
@@ -73,9 +107,9 @@ describe('answer chips', () => {
     expect(getByText(HANDOFF_HINT)).toBeTruthy()
   })
 
-  it('keeps the chips visible but inert without a composer', () => {
+  it('works even without a composer since chips run directly against the API', () => {
     const { getByText } = render(<AnswerChips ui={[NEXT]} inputActions={undefined} />)
-    expect((getByText('Search the web') as HTMLButtonElement).disabled).toBe(true)
+    expect((getByText('Search the web') as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('renders nothing when there is nothing to offer', () => {

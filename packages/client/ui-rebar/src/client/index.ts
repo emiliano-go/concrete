@@ -53,6 +53,22 @@ export {
   type RebarAbstainAction,
   type RebarAbstainCardProps,
 } from './RebarAbstainCard.tsx'
+export {
+  AnswerChips,
+  HANDOFF_HINT,
+  answerChipGroups,
+  chipSend,
+  runSilentChip,
+  type AnswerChipAction,
+  type AnswerChipGroups,
+  type ChipContinuation,
+} from './AnswerChips.tsx'
+export {
+  PersonalOcrCard,
+  fetchOcrStatus,
+  trainPersonalOcr,
+  type PersonalOcrStatus,
+} from './PersonalOcrCard.tsx'
 export { RebarTraceBody } from './RebarTraceBody.tsx'
 export { RebarTools, type RebarToolsProps } from './RebarTools.tsx'
 export { RebarPages } from './RebarPages.tsx'
