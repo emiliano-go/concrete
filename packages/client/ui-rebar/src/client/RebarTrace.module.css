@@ -337,6 +337,72 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+/* Next chips: the follow-up an answer offers, and the explicit handoff to a
+   generative model. Both are offers - a chip runs nothing until it is
+   pressed - so they read as one quiet row under the answer's own sections. */
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.nextLabel {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.nextChip,
+.handoffChip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  corner-shape: round;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 0.18s var(--trace-ease), background 0.18s var(--trace-ease);
+}
+
+.handoffChip {
+  border-color: var(--dsw-alias-state-business-primary);
+  color: var(--dsw-alias-state-business-primary);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .nextChip:hover,
+  .handoffChip:hover {
+    border-color: var(--dsw-alias-border-l3);
+    background: var(--dsw-alias-bg-layer-2);
+  }
+}
+
+.nextChip:disabled,
+.handoffChip:disabled {
+  border-color: var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-secondary);
+  cursor: default;
+}
+
+.nextChip:focus-visible,
+.handoffChip:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.handoffHint {
+  flex-basis: 100%;
+  font-size: 10.5px;
+  color: var(--dsw-alias-label-secondary);
+}
+
 /* Reduced motion: the trace is still there, it just arrives at once. Nothing
    is hidden, so a reader who asked for stillness loses no information. */
 @media (prefers-reduced-motion: reduce) {
@@ -357,6 +423,10 @@
     opacity: 0.6;
   }
   .chip {
+    transition: none;
+  }
+  .nextChip,
+  .handoffChip {
     transition: none;
   }
 }

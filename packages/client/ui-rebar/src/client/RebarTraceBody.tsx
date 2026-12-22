@@ -16,6 +16,7 @@ import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CS
 import type { InputActions } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { DiffBlock } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { AnswerChips } from './AnswerChips.tsx'
 import { useGateVanish } from './gateState.ts'
 import { markGateAnswer } from './gateAnswer.ts'
 import { REBAR_DIFF_LABELS } from './diffLabels.ts'
@@ -448,8 +449,9 @@ function Affordances({ ui, inputActions, draft }: {
 }) {
   const buttons = ui.filter(entry => entry.kind === 'button' && typeof entry.send === 'string')
   const cites = ui.filter(entry => entry.kind === 'cite')
+  const chips = ui.filter(entry => entry.kind === 'next' || entry.kind === 'handoff')
   const { hidden, hide } = useGateVanish('trace', draft)
-  if (buttons.length === 0 && cites.length === 0) return undefined
+  if (buttons.length === 0 && cites.length === 0 && chips.length === 0) return undefined
   const press = (send: string): void => {
     if (inputActions === undefined || !hide()) return
     inputActions.setDraft(send)
@@ -488,6 +490,7 @@ function Affordances({ ui, inputActions, draft }: {
       {offer && inputActions === undefined ? (
         <span className={css.hint}>The composer is not ready for button presses yet.</span>
       ) : undefined}
+      <AnswerChips ui={chips} inputActions={inputActions} />
     </div>
   )
 }
