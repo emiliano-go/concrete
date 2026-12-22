@@ -72,7 +72,7 @@ export interface HeroShellProps {
   children?: ReactNode
 }
 
-/** Fallback Rebar geometric mark when no brand slot occupant is mounted. */
+/** Fallback Concrete geometric mark (reinforced by Rebar) when no brand slot occupant is mounted. */
 function FallbackBrandMark() {
   return (
     <svg className={css.fish} width={34} height={34} viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -116,7 +116,7 @@ export function HeroShell({ t, renderSlot, headline, children }: HeroShellProps)
 const STARTER_PROMPT_KEYS = ['hero.prompt.1', 'hero.prompt.2', 'hero.prompt.3', 'hero.prompt.4'] as const
 
 /**
- * Everyday Rebar starter prompt chips shown below the hero composer.
+ * Everyday Concrete starter prompt chips shown below the hero composer.
  * @param props - Locale translator, disabled state, and selection callback.
  * @returns clickable prompt chips.
  */

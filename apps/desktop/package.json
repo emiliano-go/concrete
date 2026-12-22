@@ -1,11 +1,11 @@
 {
   "name": "@deepseek-ai/dsh-desktop",
-  "description": "Electron desktop shell for Rebar",
+  "description": "Electron desktop shell for Concrete (reinforced by Rebar)",
   "version": "0.2.3-alpha.4",
   "private": true,
   "license": "MIT",
   "author": {
-    "name": "Rebar"
+    "name": "Concrete"
   },
   "type": "module",
   "main": "lib/main.js",

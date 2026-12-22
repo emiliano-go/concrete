@@ -1,7 +1,7 @@
 {
-  "name": "Rebar",
-  "short_name": "Rebar",
-  "description": "Local, copy-verified answers from your files and the web.",
+  "name": "Concrete",
+  "short_name": "Concrete",
+  "description": "Concrete — reinforced by Rebar. Local, copy-verified answers from your files and the web.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

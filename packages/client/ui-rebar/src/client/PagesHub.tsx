@@ -1139,7 +1139,7 @@ export function PagesHub() {
             type="button"
             className={css.enginePill}
             onClick={() => { openPage({ kind: 'native', page: 'models' }) }}
-            title="View local engine and model configuration"
+            title="Concrete — reinforced by Rebar · View local engine and model configuration"
           >
             <span className={css.engineDot} aria-hidden="true" />
             <span className={css.engineText}>ModernBERT CQ3 · 64.8 MB · Rust · 0% Cloud</span>

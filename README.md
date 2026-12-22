@@ -1,12 +1,14 @@
-# Rebar
+# Concrete
+
+*Concrete — reinforced by Rebar.*
 
 English | [中文](README.zh.md)
 
 ## Introduction
 
-Rebar is the harness for the rebar model, a personal model whose rules do the routing, and whose 3.1 million parameter network only repairs what those rules refuse. Rebar is built on the DSH and Cordis lineage, as a fork of DeepSeek Harness on the Cordis plugin architecture.
+Concrete is the local AI workspace & personal BI harness reinforced by the **Rebar** model — a personal model whose rules do the routing, and whose 3.1 million parameter network only repairs what those rules refuse. Concrete is built on the DSH and Cordis lineage, as a fork of DeepSeek Harness on the Cordis plugin architecture.
 
-This checkout is [emiliano-go/dsh-rebar](https://github.com/emiliano-go/dsh-rebar) and carries one addition beyond that lineage: the `rebar` client plugin in `packages/client/ui-rebar`. It turns the harness into the front end of the model described above.
+This checkout is [emiliano-go/concrete](https://github.com/emiliano-go/concrete) and carries one addition beyond that lineage: the `rebar` client plugin in `packages/client/ui-rebar`. It turns the harness into the front end of the model described above.
 
 What the plugin adds, in the composer and in the session:
 

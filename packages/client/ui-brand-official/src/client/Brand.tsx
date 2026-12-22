@@ -1,9 +1,9 @@
 import type { SidebarBrandMarkOwnerProps } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 
 /**
- * Render the Rebar mark with the presentation requested by its host surface.
+ * Render the Concrete mark (reinforced by Rebar) with the presentation requested by its host surface.
  * @param props - Host-supplied mark presentation.
- * @returns the Rebar mark.
+ * @returns the Concrete mark.
  */
 export function OfficialBrandMark({ size }: SidebarBrandMarkOwnerProps) {
   return (
@@ -15,9 +15,9 @@ export function OfficialBrandMark({ size }: SidebarBrandMarkOwnerProps) {
 }
 
 /**
- * Render the Rebar name without its independently slotted mark.
- * @returns the Rebar name.
+ * Render the Concrete name without its independently slotted mark.
+ * @returns the Concrete name.
  */
 export function OfficialBrandName() {
-  return <span>Rebar</span>
+  return <span>Concrete</span>
 }
