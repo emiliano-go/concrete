@@ -86,12 +86,22 @@ export function WorkspaceSwitcher({ org }: { readonly org: OrgController }) {
       <span className={css.identityText}>
         <span className={css.identityName}>{identity === null ? 'Reading workspace…' : name}</span>
         <span className={css.identityMeta}>
-          {identity === null ? '…' : orgName}
+          {mode ? <span className={css.modeDotOn} aria-hidden="true" /> : null}
+          <span className={css.identityOrg}>{identity === null ? '…' : orgName}</span>
           {identity?.role === 'admin' ? <span className={css.roleTag}>admin</span> : null}
         </span>
       </span>
-      <span className={mode ? `${css.modeDot} ${css.modeDotOn}` : css.modeDot} aria-hidden="true" />
-      <span className={css.chevron} aria-hidden="true">▾</span>
+      <span className={css.chevron} aria-hidden="true">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+          <path
+            d="M3 4.5 6 7.5 9 4.5"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </span>
     </button>
   )
 

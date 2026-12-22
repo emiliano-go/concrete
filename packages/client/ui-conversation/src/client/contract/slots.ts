@@ -508,6 +508,8 @@ export interface ConversationInjected {
    * with a submission in flight stays where it is.
    */
   moveDraft: WorkspaceSessionAdopter
+  /** Populate this occurrence's draft text (e.g. from a hero starter prompt). */
+  setDraft?: (text: string) => void
   /** Session-addressed composer block source, or the stable absent source. */
   hooks: { composerBlock: ObservableSnapshot<ComposerBlock | undefined> }
 }

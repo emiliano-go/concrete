@@ -42,6 +42,12 @@ const STEP_LABELS: Readonly<Record<string, string>> = {
   doorman: 'Doorman',
   decoder: 'Decoder',
   'intent decoder': 'Intent decoder',
+  retrieve: 'Retrieve',
+  rerank: 'Rerank',
+  extract: 'Extract',
+  ground: 'Ground',
+  nli: 'Verify',
+  abstain: 'Abstain',
   repair: 'Repair',
   gate: 'Gate',
   verify: 'Verify',
@@ -126,6 +132,12 @@ function RebarTraceFlow({ trace, thinking, running, draft, renderMarkdown, input
     () => new Map((trace.steps ?? []).map(step => [step.index, step])),
     [trace.steps],
   )
+  const totalMs = useMemo(() => {
+    const outlineMs = outline.reduce((sum, entry) => sum + (typeof entry.ms === 'number' && Number.isFinite(entry.ms) && entry.ms > 0 ? entry.ms : 0), 0)
+    if (outlineMs > 0) return Math.round(outlineMs)
+    const eventMs = events.reduce((sum, event) => sum + (typeof event.ms === 'number' && Number.isFinite(event.ms) && event.ms > 0 ? event.ms : 0), 0)
+    return eventMs > 0 ? Math.round(eventMs) : undefined
+  }, [outline, events])
   const anchorId = 'rebar-answer-' + useId().replace(/[^A-Za-z0-9_-]/g, '')
   return (
     <div className={css.flow} data-rebar-trace data-running={running || undefined}>
@@ -135,7 +147,10 @@ function RebarTraceFlow({ trace, thinking, running, draft, renderMarkdown, input
         </div>
       )}
       <div className={css.title}>
-        Decision trace
+        <span>Decision trace</span>
+        {totalMs === undefined ? undefined : (
+          <span className={css.timingBadge} data-rebar-timing>{totalMs}ms</span>
+        )}
         {running ? <WorkingDots /> : undefined}
       </div>
       {goal === undefined ? undefined : (
@@ -272,15 +287,20 @@ function uncertaintyTone(level: string | undefined): 'ok' | 'stop' | 'wait' | 'i
   return 'info'
 }
 
-/** The stages this turn took, as a compact path rather than a second list. */
-function Outline({ entries }: { entries: readonly { label?: string | undefined; status?: string | undefined }[] }) {
+/** The stages this turn took, as a compact path with optional per-stage timings. */
+function Outline({ entries }: {
+  entries: readonly { label?: string | undefined; status?: string | undefined; ms?: number | undefined }[]
+}) {
   return (
     <div className={css.outline} data-rebar-outline>
       {entries.map((entry, index) => (
         <span key={index} className={css.outlineStage} data-status={entry.status}>
-          {index === 0 ? undefined : <span className={css.outlineSep} aria-hidden>›</span>}
+          {index === 0 ? undefined : <span className={css.outlineSep} aria-hidden>→</span>}
           <span className={`${css.outlineDot} ${css[toneOf({}, entry.status)]}`} aria-hidden />
-          {entry.label}
+          <span>{entry.label}</span>
+          {typeof entry.ms === 'number' && Number.isFinite(entry.ms) && entry.ms >= 0 ? (
+            <span className={css.outlineMs}>{Math.round(entry.ms)}ms</span>
+          ) : undefined}
         </span>
       ))}
     </div>

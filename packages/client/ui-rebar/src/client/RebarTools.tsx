@@ -122,7 +122,7 @@ export function RebarTools({ inputActions }: RebarToolsProps) {
         aria-haspopup="menu"
         aria-controls={open ? menuId : undefined}
         aria-label={`Tools, ${TOOL_COUNT} available`}
-        title={`All ${TOOL_COUNT} things the model can keep track of`}
+        title={`${TOOL_COUNT} local tools available`}
         onClick={() => { setOpen(v => !v) }}
       >
         <span className={open ? `${css.dot} ${css.dotOn}` : css.dot} aria-hidden />

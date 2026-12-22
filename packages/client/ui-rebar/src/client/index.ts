@@ -35,6 +35,43 @@ import { readCapabilities, readMeetings, readMemory, readTools } from './organ.t
 import { setSource, asRows, modelRows, pluginRows, unwrap } from './sources.ts'
 import { MermaidFence } from './MermaidFence.tsx'
 
+export {
+  RebarAnswerCard,
+  formatEngineMeta,
+  formatSourceLabel,
+  groundingMeta,
+  type GroundingVerdict,
+  type RebarAnswerCardProps,
+  type RebarQuoteSource,
+  type RebarVerbatimQuote,
+} from './RebarAnswerCard.tsx'
+export {
+  RebarAbstainCard,
+  DEFAULT_ABSTAIN_ACTIONS,
+  describeAbstention,
+  type AbstainActionId,
+  type RebarAbstainAction,
+  type RebarAbstainCardProps,
+} from './RebarAbstainCard.tsx'
+export { RebarTraceBody } from './RebarTraceBody.tsx'
+export { RebarTools, type RebarToolsProps } from './RebarTools.tsx'
+export { RebarPages } from './RebarPages.tsx'
+export { RebarPagesChip } from './RebarPagesChip.tsx'
+export {
+  DASHBOARD_LAYOUT_KEY,
+  DEFAULT_DASHBOARD_LAYOUT,
+  loadDashboardLayout,
+  saveDashboardLayout,
+  resetDashboardLayout,
+  toggleWidgetVisibility,
+  moveWidget,
+  toggleWidgetZone,
+  type DashboardLayout,
+  type DashboardWidgetConfig,
+  type DashboardWidgetId,
+  type DashboardZone,
+} from './dashboardLayout.ts'
+
 /** Required browser services: the slot registry, and the Host remotes it reads. */
 export const inject = ['slots', 'uiConversation', 'remote', 'remoteAccess', 'remote.schedule', 'remote.models', 'remote.pluginManager', 'layout']
 

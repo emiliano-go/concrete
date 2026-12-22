@@ -1,6 +1,7 @@
 {
   "name": "Rebar",
   "short_name": "Rebar",
+  "description": "Local, copy-verified answers from your files and the web.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

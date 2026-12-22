@@ -11,6 +11,7 @@
   align-items: center;
   gap: 5px;
   height: 28px;
+  min-height: 24px;
   padding: 0 9px;
   border: none;
   border-radius: var(--dsw-radius-sm);
@@ -20,13 +21,12 @@
   font-weight: 500;
   line-height: 20px;
   cursor: pointer;
-  opacity: 0.72;
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .chipOpen {
   background: var(--dsw-alias-state-business-tertiary);
   color: var(--dsw-alias-state-business-primary);
-  opacity: 1;
 }
 
 @media (hover: hover) {
@@ -36,12 +36,12 @@
       var(--dsw-alias-state-business-tertiary),
       var(--dsw-alias-state-business-primary) 6%
     );
-    opacity: 1;
+    color: var(--dsw-alias-label-primary);
   }
 }
 
 .chip:focus-visible {
-  outline: var(--dsw-focus-ring-width) solid
+  outline: var(--dsw-focus-ring-width, 2px) solid
     var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 2px;
 }
@@ -93,8 +93,10 @@
 .groupTitle {
   margin: 8px 0 2px;
   padding: 0 8px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--dsw-alias-label-secondary);
 }
 
@@ -120,7 +122,7 @@
 }
 
 .row:focus-visible {
-  outline: var(--dsw-focus-ring-width) solid
+  outline: var(--dsw-focus-ring-width, 2px) solid
     var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: -2px;
 }
@@ -135,4 +137,10 @@
   font-size: 12px;
   line-height: 16px;
   color: var(--dsw-alias-label-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
 }

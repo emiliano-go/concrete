@@ -157,6 +157,24 @@ describe('the overview', () => {
     expect(screen.getByText('Math Ask')).toBeTruthy()
     expect(screen.getByText('Code Review')).toBeTruthy()
   })
+
+  it('renders the personal BI KPI strip, local engine status, breakdown and quick-ask spotlight', async () => {
+    setSource('records', async () => [
+      { name: 'expenses', fields: ['item', 'amount'], actions: ['create'], count: 3, money: { amount: 142.5 }, records: [] },
+    ])
+    setSource('memory', async () => [{ store: '/mem', user: 'u', total: 5, past: 0, classes: { documentary: 2 }, items: [], error: '' }])
+    render(<PagesHub />)
+    expect(await screen.findByText('ModernBERT CQ3 · 64.8 MB · Rust · 0% Cloud')).toBeTruthy()
+    expect(screen.getByText('Spending & Invoices')).toBeTruthy()
+    expect(screen.getByText('Indexed Knowledge')).toBeTruthy()
+    expect(screen.getAllByText(/\$142\.5/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/3 records/)).toBeTruthy()
+    expect(screen.getByText('Expenses')).toBeTruthy()
+    expect(screen.getByText('How much did I spend this month?')).toBeTruthy()
+    expect(screen.getByText("What's due this week?")).toBeTruthy()
+    expect(screen.getByText('Search my documents')).toBeTruthy()
+    expect(screen.getByText('Check disk space')).toBeTruthy()
+  })
 })
 
 describe('a code tool page', () => {

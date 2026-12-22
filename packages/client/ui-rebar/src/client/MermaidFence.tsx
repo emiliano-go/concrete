@@ -30,14 +30,109 @@ export function diagramSource(lang: string, code: string): string | undefined {
   return undefined
 }
 
-let mermaidReady: Promise<typeof import('mermaid')['default']> | undefined
+export type DiagramTheme = 'light' | 'dark'
 
-function loadMermaid(): Promise<typeof import('mermaid')['default']> {
-  mermaidReady ??= import('mermaid').then((m) => {
-    m.default.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'strict' })
-    return m.default
+const LIGHT_THEME_VARIABLES = {
+  background: '#ffffff',
+  primaryColor: '#f8fafc',
+  primaryTextColor: '#0f172a',
+  primaryBorderColor: '#cbd5e1',
+  secondaryColor: '#eef2ff',
+  secondaryTextColor: '#1e293b',
+  secondaryBorderColor: '#6366f1',
+  tertiaryColor: '#f1f5f9',
+  tertiaryTextColor: '#0f172a',
+  tertiaryBorderColor: '#cbd5e1',
+  lineColor: '#64748b',
+  textColor: '#0f172a',
+  mainBkg: '#f8fafc',
+  nodeBorder: '#cbd5e1',
+  clusterBkg: '#f1f5f9',
+  clusterBorder: '#cbd5e1',
+  titleColor: '#0f172a',
+  edgeLabelBackground: '#eef2ff',
+  fontFamily: 'inherit',
+}
+
+const DARK_THEME_VARIABLES = {
+  darkMode: true,
+  background: '#181a1f',
+  primaryColor: '#1e222b',
+  primaryTextColor: '#f1f5f9',
+  primaryBorderColor: '#3b4252',
+  secondaryColor: '#23283d',
+  secondaryTextColor: '#e2e8f0',
+  secondaryBorderColor: '#818cf8',
+  tertiaryColor: '#1b1f27',
+  tertiaryTextColor: '#f1f5f9',
+  tertiaryBorderColor: '#3b4252',
+  lineColor: '#94a3b8',
+  textColor: '#f1f5f9',
+  mainBkg: '#1e222b',
+  nodeBorder: '#3b4252',
+  clusterBkg: '#1b1f27',
+  clusterBorder: '#3b4252',
+  titleColor: '#f1f5f9',
+  edgeLabelBackground: '#23283d',
+  fontFamily: 'inherit',
+}
+
+/** Detect the active UI color scheme from the document's theme markers. */
+export function detectDiagramTheme(): DiagramTheme {
+  if (typeof document === 'undefined') return 'light'
+  const { body, documentElement } = document
+  if (body?.hasAttribute('data-ds-dark-theme')) return 'dark'
+  if (documentElement?.classList.contains('dark')) return 'dark'
+  if (documentElement?.getAttribute('data-theme') === 'dark') return 'dark'
+  if (documentElement?.style.colorScheme === 'dark') return 'dark'
+  return 'light'
+}
+
+/** Build Mermaid configuration matching the active UI theme. */
+export function mermaidConfig(theme: DiagramTheme) {
+  return {
+    startOnLoad: false,
+    securityLevel: 'strict' as const,
+    theme: 'base' as const,
+    darkMode: theme === 'dark',
+    themeVariables: theme === 'dark' ? DARK_THEME_VARIABLES : LIGHT_THEME_VARIABLES,
+  }
+}
+
+let mermaidModule: Promise<typeof import('mermaid')['default']> | undefined
+let initializedTheme: DiagramTheme | undefined
+
+function loadMermaid(theme: DiagramTheme): Promise<typeof import('mermaid')['default']> {
+  mermaidModule ??= import('mermaid').then(m => m.default)
+  return mermaidModule.then((mm) => {
+    if (initializedTheme !== theme) {
+      mm.initialize(mermaidConfig(theme))
+      initializedTheme = theme
+    }
+    return mm
   })
-  return mermaidReady
+}
+
+/** Subscribe to live light/dark theme changes projected onto the document. */
+function useDiagramTheme(): DiagramTheme {
+  const [theme, setTheme] = useState<DiagramTheme>(() => detectDiagramTheme())
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return
+    const sync = () => { setTheme(detectDiagramTheme()) }
+    sync()
+    const observer = new MutationObserver(sync)
+    if (document.body) {
+      observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+    }
+    if (document.documentElement) {
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'data-theme', 'style'],
+      })
+    }
+    return () => { observer.disconnect() }
+  }, [])
+  return theme
 }
 
 let diagramCounter = 0
@@ -50,6 +145,7 @@ let diagramCounter = 0
  */
 export const MermaidFence = memo(function MermaidFence({ lang, code, streaming, children }: MermaidFenceProps) {
   const source = diagramSource(lang, code)
+  const theme = useDiagramTheme()
   const [svg, setSvg] = useState<string | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [zoom, setZoom] = useState(1)
@@ -58,12 +154,12 @@ export const MermaidFence = memo(function MermaidFence({ lang, code, streaming, 
     let alive = true
     setFailed(false)
     const id = `rebar-diagram-${++diagramCounter}`
-    loadMermaid()
+    loadMermaid(theme)
       .then(mm => mm.render(id, source))
       .then((result) => { if (alive) setSvg(result.svg) })
       .catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
-  }, [source, streaming])
+  }, [source, streaming, theme])
   if (source === undefined || failed || streaming || svg === undefined) return <>{children}</>
   return (
     <div className={css.diagramWrap} data-rebar-diagram>

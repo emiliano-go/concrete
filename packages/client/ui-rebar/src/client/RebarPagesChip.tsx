@@ -32,8 +32,8 @@ export function RebarPagesChip({ inputActions }: RebarPagesChipProps) {
     <button
       type="button"
       className={css.chip}
-      title="Open rebar's pages"
-      aria-label="Open rebar's pages"
+      title="Open Rebar pages"
+      aria-label="Open Rebar pages"
       onClick={() => { openPage({ kind: 'hub' }) }}
     >
       <span className={css.dot} aria-hidden="true" />

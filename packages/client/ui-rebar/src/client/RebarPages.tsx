@@ -126,17 +126,25 @@ function Layer({ route }: { route: RebarRoute }) {
   }, [route])
 
   return (
-    <div className={css.page} role="region" aria-label="rebar dashboard" ref={root} tabIndex={-1}>
+    <div className={css.page} role="region" aria-label="Rebar dashboard" ref={root} tabIndex={-1}>
       <div className={css.chrome}>
         <header className={css.top}>
           <div className={css.titleGroup}>
             <h1 className={css.pageTitle}>Dashboard</h1>
-            <p className={css.pageIntro}>Today at a glance, and every surface behind the chat.</p>
           </div>
           <div className={css.topActions}>
             <WorkspaceSwitcher org={org} />
             <Button variant="outline" size="sm" className={css.close} onClick={closePage}>
-              Back to chat
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                <path
+                  d="M8.75 3.5 5.25 7l3.5 3.5"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>Back to chat</span>
             </Button>
           </div>
         </header>

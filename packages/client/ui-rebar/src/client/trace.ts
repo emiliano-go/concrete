@@ -39,9 +39,10 @@ interface RebarTraceGoal {
 }
 
 /** One high-level stage the turn actually took. */
-interface RebarTraceOutlineEntry {
+export interface RebarTraceOutlineEntry {
   readonly label?: string
   readonly status?: string
+  readonly ms?: number
 }
 
 /** One pipeline step, already labelled and classified by the backend. */

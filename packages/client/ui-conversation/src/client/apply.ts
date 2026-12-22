@@ -367,6 +367,12 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
       hooks: {
         composerBlock: sessionId === undefined ? ABSENT_BLOCK : composerBlocks.storeFor(sessionId),
       },
+      setDraft: (text) => {
+        if (sessionId === undefined) return
+        const shell = inputHub.shell(sessionId)
+        if (shell.snapshot.phase !== 'plain' && shell.snapshot.phase !== 'claimed') return
+        shell.setDraft(text)
+      },
       moveDraft: (nextId) => {
         if (sessionId !== undefined && nextId !== sessionId) {
           const from = inputHub.shell(sessionId)

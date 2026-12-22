@@ -10,12 +10,13 @@ import { ProactiveWidget } from './ProactiveWidget.tsx'
 interface DashboardWidget {
   readonly id: string
   readonly order: number
+  readonly column: 'primary' | 'secondary'
   readonly component: ComponentType
 }
 
 /** Every overview widget, in display order. */
 export const DASHBOARD_WIDGETS: readonly DashboardWidget[] = [
-  { id: 'canvas', order: 10, component: CanvasWidget },
-  { id: 'connections', order: 20, component: ConnectionsWidget },
-  { id: 'proactive', order: 30, component: ProactiveWidget },
+  { id: 'proactive', order: 10, column: 'primary', component: ProactiveWidget },
+  { id: 'canvas', order: 20, column: 'secondary', component: CanvasWidget },
+  { id: 'connections', order: 30, column: 'secondary', component: ConnectionsWidget },
 ]
